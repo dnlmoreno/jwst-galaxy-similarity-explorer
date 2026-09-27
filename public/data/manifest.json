@@ -1,0 +1,126 @@
+{
+  "version": "v2.1.0-mr",
+  "n_objects": 405240,
+  "encoders": [
+    "m1",
+    "m2"
+  ],
+  "default_encoder": "m2",
+  "cross_modal": {
+    "m2": {
+      "image_space": "m2_shared",
+      "spec_space": "m2_spec",
+      "dim": 64
+    }
+  },
+  "n_prism": 10736,
+  "spaces": {
+    "m1": 64,
+    "m2": 64,
+    "m2_shared": 64,
+    "m2_spec": 64
+  },
+  "columns": {
+    "ra": {
+      "type": "f32"
+    },
+    "dec": {
+      "type": "f32"
+    },
+    "redshift": {
+      "type": "f32"
+    },
+    "log_mstar": {
+      "type": "f32"
+    },
+    "log_sfr": {
+      "type": "f32"
+    },
+    "log_ssfr": {
+      "type": "f32"
+    },
+    "Av": {
+      "type": "f32"
+    },
+    "spec_median_snr": {
+      "type": "f32"
+    },
+    "morphology_prob": {
+      "type": "f32"
+    },
+    "n_valid_bands": {
+      "type": "f32"
+    },
+    "field": {
+      "type": "u8",
+      "legend": [
+        "cosmos",
+        "egs",
+        "goodsn",
+        "goodss",
+        "uds"
+      ]
+    },
+    "morphology_name": {
+      "type": "u8",
+      "legend": [
+        "bulge+disk",
+        "disk",
+        "irregular",
+        "spheroid"
+      ]
+    },
+    "redshift_source": {
+      "type": "u8",
+      "legend": [
+        "photo",
+        "spec"
+      ]
+    },
+    "has_spec": {
+      "type": "u8",
+      "bool": true
+    },
+    "morphology_amb": {
+      "type": "u8",
+      "bool": true
+    },
+    "is_prism": {
+      "type": "u8",
+      "bool": true
+    },
+    "has_gratings": {
+      "type": "u8",
+      "bool": true
+    },
+    "bands_mask": {
+      "type": "u16",
+      "bands_all": [
+        "F090W",
+        "F115W",
+        "F150W",
+        "F200W",
+        "F277W",
+        "F356W",
+        "F410M",
+        "F444W"
+      ]
+    }
+  },
+  "coverage": {
+    "log_mstar": 0.9960689961504293,
+    "log_sfr": 0.9960689961504293,
+    "redshift": 1.0,
+    "Av": 0.9999012930609021
+  },
+  "bands_all": [
+    "F090W",
+    "F115W",
+    "F150W",
+    "F200W",
+    "F277W",
+    "F356W",
+    "F410M",
+    "F444W"
+  ]
+}

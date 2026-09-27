@@ -1,0 +1,11 @@
+# Datos pesados: se generan con tools/export_static_data.py y se sirven desde R2, NO desde git.
+public/data/vectors/
+public/data/cols/
+public/data/oids.txt
+public/data/spec_oids.txt
+public/data/spec_row_to_pool.i32
+# Imágenes/espectros pre-renderizados: van a R2, no a git.
+public/assets/
+# node / build
+node_modules/
+dist/
