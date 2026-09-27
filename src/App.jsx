@@ -15,7 +15,6 @@ const DIRECTIONS = [
   { v: 'spectrum:spectrum', label: 'Spectrum → Spectrum' },
 ]
 const EMPTY = { zmin: '', zmax: '', mmin: '', mmax: '', smin: '', smax: '', field: '', morph: '', hasSpec: false }
-const short = (o) => o.replace(/^jwst_/, '')
 const fmt = (v) => (v == null || !Number.isFinite(v) ? '—' : Number(v).toFixed(2))
 
 // La "tira de bandas": los 8 filtros NIRCam por separado (F090W→F444W), en grises. `big` agrega el
@@ -257,9 +256,9 @@ export default function App() {
         <RgbImg oid={r.oid} />
         {sim != null && <div className="sim">sim {sim.toFixed(3)}{specTarget && <em> spec</em>}</div>}
         <div className="props"><span>z {fmt(r.z)}</span><span>M★ {fmt(r.m)}</span><span>{r.field}</span></div>
-        {r.morph && <span className="morph">{r.morph}</span>}
-        {r.prism && <span className="spec">PRISM</span>}
-        {r.gratings && <span className="spec grating">Gratings</span>}
+        {r.morph && <span className="tag neutral">{r.morph}</span>}
+        {r.prism && <span className="tag prism">PRISM</span>}
+        {r.gratings && <span className="tag neutral">Gratings</span>}
       </button>
     )
   }
@@ -325,11 +324,11 @@ export default function App() {
                 <div className="query-row">
                   <b>query</b> <code>RA {Q.ra.toFixed(5)} · Dec {Q.dec.toFixed(5)}</code>
                   <span>z={fmt(Q.z)}</span><span>log M★={fmt(Q.m)}</span><span>log SFR={fmt(Q.sfr)}</span><span>{Q.field}</span>
-                  {Q.morph && <span className="morph">{Q.morph}</span>}
-                  {Q.prism && <span className="spec">PRISM</span>}
-                  {Q.gratings && <span className="spec grating">Gratings</span>}
+                  {Q.morph && <span className="tag neutral">{Q.morph}</span>}
+                  {Q.prism && <span className="tag prism">PRISM</span>}
+                  {Q.gratings && <span className="tag neutral">Gratings</span>}
                   {coordNote && <span className="cnote">{coordNote}</span>}
-                  {source === 'spectrum' && !Q.prism && <span className="warn">no PRISM</span>}
+                  {source === 'spectrum' && !Q.prism && <span className="tag warn">no PRISM</span>}
                 </div>
                 <div className={`detail ${Q.spec ? 'split' : ''}`}>
                   <div className="detail-left">
@@ -361,7 +360,7 @@ export default function App() {
             {!Q && (
               <>
                 <div className="status">Browse the catalog — click a galaxy to see its nearest neighbours,
-                  or search by <b style={{ color: 'var(--gold-hi)' }}>RA/Dec</b>.{' '}
+                  or search by <b style={{ color: 'var(--accent-hi)' }}>RA/Dec</b>.{' '}
                   <button className="linkish" onClick={() => setPage(Math.floor(Math.random() * totalPages))}>shuffle</button></div>
                 <Pager page={page} setPage={setPage} totalPages={totalPages}
                        rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />

@@ -73,8 +73,8 @@ export default function Spectrum({ block, coverage }) {
         ))}
         {lines.map((L) => (
           <g key={L.name + L.x}>
-            <line x1={L.x} y1={M.t} x2={L.x} y2={H - M.b} stroke="var(--gold)" strokeWidth="1" strokeDasharray="2 3" opacity="0.32" />
-            <text x={L.x} y={L.ly} fill="var(--gold)" fontSize="9" textAnchor="middle" fontFamily="ui-monospace,monospace">{L.name}</text>
+            <line x1={L.x} y1={M.t} x2={L.x} y2={H - M.b} stroke="var(--accent)" strokeWidth="1" strokeDasharray="2 3" opacity="0.4" />
+            <text x={L.x} y={L.ly} fill="var(--accent-hi)" fontSize="9" textAnchor="middle" fontFamily="ui-monospace,monospace">{L.name}</text>
           </g>
         ))}
         <line x1={M.l} y1={H - M.b} x2={W - M.r} y2={H - M.b} stroke="var(--border)" />
