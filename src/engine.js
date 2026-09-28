@@ -74,12 +74,15 @@ export function fullRank(G, nG, d, q, excludeRow) {
 export const rowOf = (arr, d, i) => arr.subarray(i * d, i * d + d)
 
 // Espectro rest-frame de un oid: parsea el binario per-oid (ver tools/export_spectra_static.py)
-// a bloques [{disperser, grade, sn50, wave, flux}]. flux NaN = no medido (la web corta la línea).
+// a bloques [{disperser, grade, sn50, wave, flux, file}]. `file` = clave de extracción msaexp
+// (para enlazar al DJA); "" si no se registró. flux NaN = no medido (la web corta la línea).
 // Se lee con DataView (getUint16 en cualquier offset) para no pelear con alineación.
+const _utf8 = new TextDecoder()
 export async function loadSpectrum(oid, dispersers) {
   const res = await fetch(`${DATA_A}/spectra/${oid}.bin`)
   if (!res.ok) return null
-  const dv = new DataView(await res.arrayBuffer())
+  const buf = await res.arrayBuffer()
+  const dv = new DataView(buf)
   let o = 0
   const nB = dv.getUint8(o); o += 1
   const f16Arr = (off, n) => {
@@ -95,7 +98,10 @@ export async function loadSpectrum(oid, dispersers) {
     const n = dv.getUint32(o, true); o += 4
     const wave = f16Arr(o, n); o += n * 2
     const flux = f16Arr(o, n); o += n * 2
-    blocks.push({ disperser: dispersers[disp], grade, sn50, wave, flux })
+    const fileLen = dv.getUint8(o); o += 1
+    const file = fileLen ? _utf8.decode(new Uint8Array(buf, o, fileLen)) : ''
+    o += fileLen
+    blocks.push({ disperser: dispersers[disp], grade, sn50, wave, flux, file })
   }
   return blocks
 }

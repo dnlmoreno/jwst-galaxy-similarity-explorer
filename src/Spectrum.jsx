@@ -35,12 +35,22 @@ export default function Spectrum({ block, coverage }) {
   }
   if (!fs.length) return null
   fs.sort((a, b) => a - b)
+  // Percentil 1–99 (robusto a un pico raro dominando la escala) — probamos la versión sin recorte
+  // (mín/máx real) y un solo pixel extremo aplastaba el resto del espectro contra el piso del
+  // gráfico, así que se vuelve a esta.
   const lo = fs[Math.floor(fs.length * 0.01)], hi = fs[Math.floor(fs.length * 0.99)]
   const pad = (hi - lo) * 0.12 || 1, ymin = lo - pad, ymax = hi + pad
   const xpad = (dataXmax - dataXmin) * 0.025 || 1
   const xmin = dataXmin - xpad, xmax = dataXmax + xpad
   const xs = (w) => M.l + ((w - xmin) / (xmax - xmin || 1)) * (W - M.l - M.r)
-  const ys = (f) => H - M.b - ((f - ymin) / (ymax - ymin || 1)) * (H - M.t - M.b)
+  // El percentil deja hasta un 1% de puntos por lado fuera de [ymin,ymax] — sin este clamp, un solo
+  // rayo cósmico podía mandar un punto a y=-1888 (medido) y el SVG lo recorta en el borde sin
+  // avisar: se veía como si la línea "se cortara". Clampeado, ese punto queda pegado al borde del
+  // panel — se lee como "esto se fue de escala", no como un corte arbitrario.
+  const ys = (f) => {
+    const raw = H - M.b - ((f - ymin) / (ymax - ymin || 1)) * (H - M.t - M.b)
+    return Math.min(H - M.b, Math.max(M.t, raw))
+  }
   const segs = []; let cur = []
   for (let i = 0; i < bl.wave.length; i++) {
     const f = bl.flux[i]
@@ -51,10 +61,22 @@ export default function Spectrum({ block, coverage }) {
   const ticks = [dataXmin, (dataXmin + dataXmax) / 2, dataXmax]
   const lines = LINES.filter(([w]) => w >= dataXmin && w <= dataXmax).map(([w, name], i) => ({ x: xs(w), name, ly: 8 + (i % 2) * 11 }))
   const color = COLORS[bl.disperser] || '#9a92ad'
+  // Ordenadas por posición y separadas horizontalmente (nunca en altura): dos ventanas de grating
+  // vecinas suelen solaparse en λ, y si se sube una etiqueta para no chocar con la otra, sube justo
+  // hasta la zona de las líneas de emisión y las tapa. Todas quedan a la misma altura; la que
+  // colisionaría con la anterior se empuja a la derecha lo mínimo necesario.
   const covBands = (coverage || [])
     .map((c) => ({ ...c, lo: Math.max(c.xmin, dataXmin), hi: Math.min(c.xmax, dataXmax) }))
     .filter((c) => c.hi > c.lo)
     .map((c) => ({ ...c, x1: xs(c.lo), x2: xs(c.hi), color: COLORS[c.disperser] || '#9a92ad' }))
+    .sort((a, b) => a.x1 - b.x1)
+    .reduce((acc, c) => {
+      const natural = (c.x1 + c.x2) / 2
+      const prev = acc[acc.length - 1]
+      const cx = prev ? Math.max(natural, prev.cx + 32) : natural
+      acc.push({ ...c, cx })
+      return acc
+    }, [])
 
   return (
     <div className="spec">
@@ -64,12 +86,13 @@ export default function Spectrum({ block, coverage }) {
         {Number.isFinite(bl.grade) && bl.grade > 0 && <span>grade {bl.grade.toFixed(0)}</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block' }}>
+        {/* Rects primero, TODAS las etiquetas después, en dos pasadas separadas — si se intercala
+            rect+texto por banda (como antes), la ventana de un grating que se dibuja después tapa
+            la ETIQUETA de uno anterior con el que se superpone en λ (rangos de grating se pisan
+            seguido). Así ninguna etiqueta queda nunca debajo de una ventana. */}
         {covBands.map((c) => (
-          <g key={c.disperser}>
-            <rect x={c.x1} y={M.t} width={c.x2 - c.x1} height={H - M.t - M.b} fill={c.color} opacity="0.16" />
-            <text x={(c.x1 + c.x2) / 2} y={H - M.b - 4} fill={c.color} fontSize="8" textAnchor="middle"
-                  fontFamily="ui-monospace,monospace" opacity="0.9">{c.disperser}</text>
-          </g>
+          <rect key={`${c.disperser}-band`} x={c.x1} y={M.t} width={c.x2 - c.x1}
+                height={H - M.t - M.b} fill={c.color} opacity="0.16" />
         ))}
         {lines.map((L) => (
           <g key={L.name + L.x}>
@@ -88,6 +111,19 @@ export default function Spectrum({ block, coverage }) {
         <text x={(W + M.l) / 2} y={H - 2} fill="var(--ink3)" fontSize="11" textAnchor="middle">rest-frame λ (Å)</text>
         {segs.map((s, si) => (
           <polyline key={si} points={s.join(' ')} fill="none" stroke={color} strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" />
+        ))}
+        {/* Las etiquetas de cobertura van AL FINAL (después de la curva): antes se dibujaban antes
+            que el polyline, así que la línea del espectro — pintada última — las tapaba donde
+            pasaba por encima. Con un fondito además, quedan legibles pase lo que pase debajo. */}
+        {covBands.map((c) => (
+          <g key={`${c.disperser}-label`}>
+            <rect x={c.cx - 15} y={H - M.b - 4 - 7.5} width="30" height="9"
+                  fill="var(--s1)" opacity="0.82" rx="2" />
+            <text x={c.cx} y={H - M.b - 4} fill={c.color} fontSize="8"
+                  textAnchor="middle" fontFamily="ui-monospace,monospace">
+              {c.disperser}
+            </text>
+          </g>
         ))}
       </svg>
     </div>

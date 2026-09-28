@@ -13,6 +13,9 @@ Formato (little-endian), pensado para leerse de un `ArrayBuffer` sin parsear:
       u32   n_px
       f16   wave[n_px]     Angstrom rest-frame (monótono)
       f16   flux[n_px]     normalizado; NaN = no medido (la web corta la línea ahí)
+      u8    file_len
+      utf8  file[file_len] clave de extracción msaexp (atributo `file` de spectra.h5, sin la
+                            extensión .spec.fits/.fits/.npz) para enlazar al DJA — "" si no hay.
 
 Solo display: la ciencia (retrieval) va en los embeddings. f16 sobra para dibujar.
 """
@@ -45,6 +48,17 @@ def main() -> None:
             disp_legend.append(d)
         return disp_legend.index(d)
 
+    # Clave de búsqueda del DJA (misma convención que export_artifacts_mr.py del bundle interno):
+    # el nombre de archivo msaexp menos su extensión.
+    def dja_key(file_attr) -> str:
+        f = str(file_attr).strip()
+        if not f or f == "?":
+            return ""
+        for ext in (".spec.fits", ".fits", ".npz"):
+            if f.endswith(ext):
+                return f[: -len(ext)]
+        return f
+
     with h5py.File(a.spectra, "r") as f:
         oids = list(f.keys())
         n = min(a.limit, len(oids)) if a.limit else len(oids)
@@ -64,8 +78,13 @@ def main() -> None:
                 disp = gb.attrs.get("disperser", "?") if k else "?"
                 grade = float(gb.attrs.get("grade", 0.0)) if k else 0.0
                 sn50 = float(gb.attrs.get("sn50", 0.0)) if k else 0.0
+                file_key = dja_key(gb.attrs.get("file", "")) if k else ""
+                file_b = file_key.encode("utf-8")
+                if len(file_b) > 255:
+                    raise SystemExit(f"[FATAL] {oid}/{k}: clave DJA de {len(file_b)} bytes no cabe en u8: {file_key!r}")
                 buf += struct.pack("<BffI", code(disp), grade, sn50, wave.size)
                 buf += wave.tobytes(); buf += flux.tobytes()
+                buf += struct.pack("<B", len(file_b)) + file_b
             (a.out / f"{oid}.bin").write_bytes(buf)
             done += 1
             if done % 3000 == 0:
