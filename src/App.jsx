@@ -328,6 +328,10 @@ export default function App() {
   // vuelve a la página 1 de la grilla.
   // Mantiene modelo, dirección y filtros (son preferencias, no parte del recorrido).
   const home = () => { setHistory([]); setQuery(null); setCoordQuery(null); setPage(0) }
+  // Al cambiar de galaxia (elegir otra desde los resultados, Back o Home), volver arriba: la vista de la
+  // galaxia está al principio de la página y los resultados debajo, así que sin esto la nueva galaxia
+  // quedaba fuera de la pantalla.
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }) }, [query])
   const pickFind = () => { const s = find.trim().toLowerCase(); if (!s) return; const hit = oids.findIndex((o) => o.toLowerCase().includes(s)); if (hit >= 0) pick(hit) }
   const random = () => pick(Math.floor(Math.random() * oids.length))
   // Búsqueda por coordenadas: NO elige una galaxia por sí sola — muestra la lista completa del
@@ -375,12 +379,12 @@ export default function App() {
           <div className="prow"><span className="pk">Redshift</span><span className="pv">{fmt(r.z)}</span></div>
           <div className="prow"><span className="pk">Mass</span><span className="pv">{fmt(r.m)}</span></div>
           <div className="prow"><span className="pk">Class</span><span className="pv">{r.morph || '—'}</span></div>
+          {/* las etiquetas de espectro ocupan la fila entera (sin la etiqueta "Spectrum"): en una tarjeta
+              de ~150 px, PRISM y Gratings no caben al lado de esa etiqueta y Gratings quedaba cortado */}
           {(r.prism || r.gratings) && (
-            <div className="prow"><span className="pk">Spectrum</span>
-              <span className="pv">
-                {r.prism && <span className="tag prism">PRISM</span>}
-                {r.gratings && <span className="tag gratings">Gratings</span>}
-              </span>
+            <div className="prow spec-tags" title="Spectra available">
+              {r.prism && <span className="tag prism">PRISM</span>}
+              {r.gratings && <span className="tag gratings">Gratings</span>}
             </div>
           )}
         </div>

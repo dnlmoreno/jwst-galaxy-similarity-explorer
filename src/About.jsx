@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { AUTHORS, CITATION, FUNDING, INSTITUTIONS, LICENSE, LINKS, PROJECT } from './credits'
 import Blurb from './Blurb'
+import BrandMark from './BrandMark'
+
+// Flechita de enlace externo, la misma en todo el panel.
+const Ext = () => <span className="ext" aria-hidden="true">↗</span>
 
 // Panel "About": lo que alguien que llega del paper necesita sin salir de la herramienta — qué es,
 // quién la firma, con qué datos corre y bajo qué licencia. Los bloques vacíos en credits.js
@@ -9,6 +13,7 @@ import Blurb from './Blurb'
 // nav, que quiere abrir el panel ya puesto en Citation en vez de que la persona la busque a mano).
 export default function About({ man, onClose, focus }) {
   const dim = man?.spaces?.[man?.default_encoder]
+  const cross = man?.cross_modal?.[man?.default_encoder]
   const citationRef = useRef(null)
 
   useEffect(() => {
@@ -25,8 +30,13 @@ export default function About({ man, onClose, focus }) {
           </svg>
         </button>
 
-        <h2>{PROJECT.title}</h2>
-        <p className="about-tagline">{PROJECT.tagline}</p>
+        <header className="about-head">
+          <BrandMark />
+          <div>
+            <h2>{PROJECT.title}</h2>
+            <p className="about-tagline">{PROJECT.tagline}</p>
+          </div>
+        </header>
         <Blurb className="about-blurb" man={man} />
 
         {AUTHORS.length > 0 && (
@@ -36,7 +46,7 @@ export default function About({ man, onClose, focus }) {
               {AUTHORS.map((a) => (
                 <li key={a.name}>
                   {a.url
-                    ? <a href={a.url} target="_blank" rel="noreferrer" className="author-link">{a.name}</a>
+                    ? <a href={a.url} target="_blank" rel="noreferrer" className="author-link">{a.name}<Ext /></a>
                     : a.name}
                 </li>
               ))}
@@ -50,7 +60,8 @@ export default function About({ man, onClose, focus }) {
             <ul className="about-orgs">
               {INSTITUTIONS.map((it) => (
                 <li key={it.id}>
-                  {it.url ? <a href={it.url} target="_blank" rel="noreferrer">{it.name}</a> : it.name}
+                  {it.logo && <img className="org-logo" src={it.logo} alt="" />}
+                  {it.url ? <a href={it.url} target="_blank" rel="noreferrer">{it.name}<Ext /></a> : it.name}
                 </li>
               ))}
             </ul>
@@ -66,12 +77,13 @@ export default function About({ man, onClose, focus }) {
 
         <section className="group">
           <div className="group-title">Data &amp; model</div>
-          <div className="props">
-            <div className="prop"><div className="k">Embedding</div><div className="v">{man?.version ?? '—'}</div></div>
-            <div className="prop"><div className="k">Galaxies</div><div className="v">{man?.n_objects?.toLocaleString('en') ?? '—'}</div></div>
-            <div className="prop"><div className="k">Encoders</div><div className="v">{man?.encoders?.join(', ') ?? '—'}</div></div>
-            <div className="prop"><div className="k">Dimension</div><div className="v">{dim ?? '—'}</div></div>
-            <div className="prop"><div className="k">With PRISM spectrum</div><div className="v">{man?.n_prism?.toLocaleString('en') ?? '—'}</div></div>
+          <div className="about-stats">
+            <div className="stat"><div className="v">{man?.n_objects?.toLocaleString('en') ?? '—'}</div><div className="k">Galaxies</div></div>
+            <div className="stat"><div className="v">{man?.n_prism?.toLocaleString('en') ?? '—'}</div><div className="k">With PRISM spectrum</div></div>
+            <div className="stat"><div className="v">{man?.encoders?.map((e) => e.toUpperCase()).join(' · ') ?? '—'}</div><div className="k">Models</div></div>
+            <div className="stat"><div className="v">{dim ?? '—'}</div><div className="k">Image dimension</div></div>
+            <div className="stat"><div className="v">{cross?.dim ?? '—'}</div><div className="k">Shared space (M2)</div></div>
+            <div className="stat"><div className="v">{man?.version ?? '—'}</div><div className="k">Release</div></div>
           </div>
           <p className="hint">
             Imaging and spectra come from the JWST mosaics reduced by the{' '}
@@ -90,9 +102,9 @@ export default function About({ man, onClose, focus }) {
         <section className="group">
           <div className="group-title">Links</div>
           <nav className="about-links">
-            {LINKS.repo && <a href={LINKS.repo} target="_blank" rel="noreferrer">Source on GitHub</a>}
-            {LINKS.dja && <a href={LINKS.dja} target="_blank" rel="noreferrer">DAWN JWST Archive (data)</a>}
-            {LINKS.paper && <a href={LINKS.paper} target="_blank" rel="noreferrer">Paper</a>}
+            {LINKS.repo && <a href={LINKS.repo} target="_blank" rel="noreferrer">Source on GitHub<Ext /></a>}
+            {LINKS.dja && <a href={LINKS.dja} target="_blank" rel="noreferrer">DAWN JWST Archive (data)<Ext /></a>}
+            {LINKS.paper && <a href={LINKS.paper} target="_blank" rel="noreferrer">Paper<Ext /></a>}
             {LICENSE.name && (LICENSE.url
               ? <a href={LICENSE.url} target="_blank" rel="noreferrer">{LICENSE.name} license</a>
               : <span>{LICENSE.name} license</span>)}
