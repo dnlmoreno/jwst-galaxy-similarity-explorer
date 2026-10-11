@@ -55,6 +55,15 @@ export const LICENSE = {
 }
 
 /**
+ * El paper aún no está enviado. Mientras `bibtex` esté vacío, el About muestra `note` en su lugar;
+ * en cuanto haya BibTeX, se pone acá y el aviso de "en preparación" se reemplaza solo.
+ */
+export const CITATION = {
+  note: 'A paper describing this work is in preparation. Citation details will be added here once published.',
+  bibtex: '',
+}
+
+/**
  * Buscar este objeto en el DAWN JWST Archive.
  *
  * Espectro — por CLAVE: la tabla NIRSpec del DJA es buscable, y nuestra clave de extracción

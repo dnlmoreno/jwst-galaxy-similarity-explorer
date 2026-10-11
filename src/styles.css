@@ -38,7 +38,7 @@ button:focus-visible { outline:none; border-color:var(--accent); box-shadow:0 0 
 button.primary { background:var(--accent); border-color:var(--accent); color:#12121a; font-weight:600; }
 button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi); }
 
-.main { display:grid; grid-template-columns:340px 1fr; gap:18px; margin-top:16px; align-items:start; }
+.main { display:grid; grid-template-columns:372px 1fr; gap:18px; margin-top:16px; align-items:start; }
 .filters { background:var(--s1); border:1px solid var(--border); border-radius:12px; padding:20px;
   position:sticky; top:16px; display:flex; flex-direction:column; gap:15px; }
 .fhead { display:flex; align-items:center; gap:8px; font:700 14px/1 var(--font);
@@ -50,7 +50,7 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .fhead .clear:hover { color:var(--accent-hi); background:none; border:none; }
 .frow { display:flex; align-items:center; gap:9px; }
 .frow > span { width:88px; flex:0 0 auto; color:var(--ink3); font-size:16px; }
-.frow input { width:82px; padding:8px 10px; } .frow select { flex:1; min-width:0; padding:8px 10px; }
+.frow input { width:104px; padding:8px 10px; } .frow select { flex:1; min-width:0; padding:8px 10px; }
 .fcheck { display:flex; align-items:center; gap:9px; color:var(--ink2); font-size:16.5px; margin-top:2px; }
 .fcheck input[type=checkbox] { width:18px; height:18px; accent-color:var(--accent); }
 .fnote { color:var(--ink3); font-size:15px; line-height:1.4; }
@@ -127,7 +127,7 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
   border:1px solid #6b2b2b; color:#f2b8b8; font-size:16px; }
 
 @media (max-width:760px) { .main { grid-template-columns:1fr; } .filters { position:static; } }
-.bar .coord { width:88px; }
+.bar .coord { width:112px; }
 .linkish { background:none; border:none; color:var(--accent-hi); cursor:pointer; padding:0 2px;
   font:inherit; text-decoration:underline; text-underline-offset:2px; }
 .linkish:hover { color:var(--accent); }
@@ -215,8 +215,8 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 /* Placa blanca: el logo de MINGAL viene sin canal alfa (fondo blanco, texto negro). Sobre este
    fondo casi negro, pegarlo tal cual dejaría una losa blanca cruda igual — la placa con padding
    es lo que lo hace lucir intencional en vez de un recorte roto. */
-.org img { height:clamp(32px,6dvh,76px); width:auto; max-width:210px; object-fit:contain;
-  background:#fff; border-radius:6px; padding:6px 10px; }
+.org img { height:clamp(38px,8dvh,96px); width:auto; max-width:260px; object-fit:contain;
+  background:#fff; border-radius:6px; padding:7px 12px; }
 .landing-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
   gap:12px; margin-top:clamp(6px,2.2dvh,32px); font-size:clamp(13px,1.6dvh,16px); color:var(--ink3); }
 .landing-links a { color:var(--ink2); text-decoration:underline; text-underline-offset:2px; }
@@ -247,6 +247,9 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .about-links a, .about-links span { color:var(--ink2); }
 .about-links a:hover { color:var(--accent-hi); }
 .hint { font-size:14px; color:var(--ink3); line-height:1.5; margin-top:8px; }
+.bibtex { font-size:12.5px; line-height:1.5; color:var(--ink2); background:var(--s3);
+  border-radius:6px; padding:11px 13px; margin:0; white-space:pre-wrap; word-break:break-word;
+  font-family:ui-monospace,monospace; }
 .props { display:grid; grid-template-columns:repeat(2,1fr); gap:9px; }
 .prop { background:var(--s3); border-radius:6px; padding:9px 11px; }
 .prop .k { font-size:13px; color:var(--ink3); margin-bottom:2px; }

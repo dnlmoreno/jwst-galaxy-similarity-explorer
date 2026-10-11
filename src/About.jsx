@@ -1,11 +1,19 @@
-import { AUTHORS, FUNDING, INSTITUTIONS, LICENSE, LINKS, PROJECT } from './credits'
+import { useEffect, useRef } from 'react'
+import { AUTHORS, CITATION, FUNDING, INSTITUTIONS, LICENSE, LINKS, PROJECT } from './credits'
 import Blurb from './Blurb'
 
 // Panel "About": lo que alguien que llega del paper necesita sin salir de la herramienta — qué es,
 // quién la firma, con qué datos corre y bajo qué licencia. Los bloques vacíos en credits.js
 // (FUNDING, LINKS.repo/paper, LICENSE.url) no se renderizan.
-export default function About({ man, onClose }) {
+// `focus`: id de sección a la que hacer scroll al abrir (p.ej. desde el enlace "How to cite" del
+// nav, que quiere abrir el panel ya puesto en Citation en vez de que la persona la busque a mano).
+export default function About({ man, onClose, focus }) {
   const dim = man?.spaces?.[man?.default_encoder]
+  const citationRef = useRef(null)
+
+  useEffect(() => {
+    if (focus === 'citation') citationRef.current?.scrollIntoView({ block: 'start' })
+  }, [focus])
 
   return (
     <div className="about-overlay" onClick={onClose}>
@@ -70,6 +78,13 @@ export default function About({ man, onClose }) {
             <a href={LINKS.dja} target="_blank" rel="noreferrer">DAWN JWST Archive</a> (grizli).
             The catalog covers the fields of those mosaics, not the whole sky.
           </p>
+        </section>
+
+        <section className="group" ref={citationRef}>
+          <div className="group-title">Citation</div>
+          {CITATION.bibtex
+            ? <pre className="bibtex">{CITATION.bibtex}</pre>
+            : <p className="hint">{CITATION.note}</p>}
         </section>
 
         <section className="group">

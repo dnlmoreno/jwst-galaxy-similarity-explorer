@@ -92,6 +92,7 @@ export default function Landing({ man, oids, cols, onEnter }) {
     return () => { clearTimeout(t); window.removeEventListener('resize', onResize) }
   }, [labeledOids])
   const [showAbout, setShowAbout] = useState(false)
+  const [aboutFocus, setAboutFocus] = useState(null)
   const withLogo = INSTITUTIONS.filter((it) => it.logo)
   const [titleFirst, ...titleRest] = PROJECT.title.split(' ')
 
@@ -154,7 +155,9 @@ export default function Landing({ man, oids, cols, onEnter }) {
         )}
 
         <nav className="landing-links">
-          <button className="linkish" onClick={() => setShowAbout(true)}>About</button>
+          <button className="linkish" onClick={() => { setAboutFocus(null); setShowAbout(true) }}>About</button>
+          <span aria-hidden="true">·</span>
+          <button className="linkish" onClick={() => { setAboutFocus('citation'); setShowAbout(true) }}>How to cite</button>
           {LINKS.dja && <><span aria-hidden="true">·</span>
             <a href={LINKS.dja} target="_blank" rel="noreferrer">DAWN JWST Archive</a></>}
           {LINKS.repo && <><span aria-hidden="true">·</span>
@@ -167,7 +170,7 @@ export default function Landing({ man, oids, cols, onEnter }) {
         </nav>
       </div>
 
-      {showAbout && <About man={man} onClose={() => setShowAbout(false)} />}
+      {showAbout && <About man={man} onClose={() => setShowAbout(false)} focus={aboutFocus} />}
     </div>
   )
 }
