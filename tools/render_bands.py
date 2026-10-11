@@ -25,8 +25,8 @@ from PIL import Image
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--cubes", type=Path,
-                    default=Path("/home/dmoreno/MINGAL/galaxy-twin-finder/artifacts/v2.1.0-mr/cubes.h5"))
+    ap.add_argument("--cubes", type=Path, required=True,
+                    help="cubes.h5 de jwst-multimodal-galaxies/scripts/export_explorer.py")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "public/assets/bands")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--block", type=int, default=2000, help="filas de cubes.h5 por lectura")

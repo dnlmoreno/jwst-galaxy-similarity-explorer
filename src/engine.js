@@ -31,43 +31,98 @@ function halfToFloat(h) {
   if (e === 0x1f) return f ? NaN : (s ? -Infinity : Infinity)
   return (s ? -1 : 1) * Math.pow(2, e - 15) * (1 + f / 1024)
 }
+// Tabla de las 65.536 mitades posibles, calculada una vez: decodificar es un lookup. Mismos valores
+// bit a bit que llamar halfToFloat por elemento, ~19× más rápido (medido en Node 20 sobre el espacio
+// compartido de M2, 442.995 × 256: 7,1 s → 0,37 s).
+let _halfTable = null
 function f16ToF32(u16) {
+  if (!_halfTable) {
+    _halfTable = new Float32Array(65536)
+    for (let h = 0; h < 65536; h++) _halfTable[h] = halfToFloat(h)
+  }
   const out = new Float32Array(u16.length)
-  for (let i = 0; i < u16.length; i++) out[i] = halfToFloat(u16[i])
+  for (let i = 0; i < u16.length; i++) out[i] = _halfTable[u16[i]]
   return out
 }
 
-const _towers = new Map()   // name → Float32Array (N·d), cacheado
-export async function loadTower(name) {
-  if (_towers.has(name)) return _towers.get(name)
-  const buf = await (await fetch(`${DATA}/vectors/${name}.f16`)).arrayBuffer()
-  const arr = f16ToF32(new Uint16Array(buf))
-  _towers.set(name, arr)
-  return arr
+// Se cachea la PROMESA (no el resultado): una precarga en curso y la búsqueda que la necesita
+// comparten la misma descarga en vez de bajar el archivo dos veces. Si falla, se saca del caché
+// para que el próximo intento reintente (y el error llega a quien la espera).
+const _towers = new Map()   // name → Promise<Float32Array (N·d)>
+export function loadTower(name) {
+  if (!_towers.has(name)) {
+    const p = (async () => {
+      const res = await fetch(`${DATA}/vectors/${name}.f16`)
+      if (!res.ok) throw new Error(`vectors/${name}.f16: HTTP ${res.status}`)
+      return f16ToF32(new Uint16Array(await res.arrayBuffer()))
+    })()
+    p.catch(() => _towers.delete(name))
+    _towers.set(name, p)
+  }
+  return _towers.get(name)
 }
 
-// Similitud de la galaxia query contra TODA la galería (matriz `G`, `nG` filas × `d`), sin aplicar
-// ningún filtro — el rank de una galaxia es una propiedad suya respecto al query (cuántas otras la
-// superan en similitud), no su posición dentro de lo que un filtro deja ver. `excludeRow` (la propia
-// contraparte del query) queda con score -Infinity para que nunca aparezca y no le robe rank a nadie.
-// `order[p]` = fila con el p-ésimo mayor score; `rank[j]` = 1 + cuántas filas superan a `j` (1-indexado).
-export function fullRank(G, nG, d, q, excludeRow) {
+// Precarga en segundo plano (no bloquea): la usa la app apenas carga el catálogo (la torre por
+// defecto) y al elegir una dirección con espectro (el espacio compartido). Un fallo se avisa en la
+// consola; la búsqueda real lo reintenta y muestra el error si persiste.
+export function prefetchTower(name) {
+  loadTower(name).catch((e) => console.warn(`prefetch of ${name} failed:`, e))
+}
+
+// Página `offset…offset+k` del ranking de la galería (matriz `G`, `nG` filas × `d`) contra `q`,
+// restringida a las filas de `mask` (null = todas). El rank de cada fila es GLOBAL (sin filtro): una
+// galaxia mantiene su rank aunque el filtro oculte a otras. `excludeRow` (la contraparte del query)
+// queda con score -Infinity. Orden = score descendente y, a igual score, fila ascendente (lo mismo que
+// daba el sort estable de antes sobre todo el catálogo); rank = posición en ese orden.
+//
+// Sin ordenar las N filas: un heap con las `offset+k` mejores filas visibles y, para cada fila mostrada,
+// su rank contando cuántas la preceden. Medido en Node 20 (442.995 × 64): 363 ms → ~115 ms por
+// búsqueda, con las mismas filas y los mismos ranks (tools/check_search.mjs lo verifica).
+export function rankPage(G, nG, d, q, excludeRow, mask, offset, k) {
   const scores = new Float32Array(nG)
+  let total = 0
   for (let j = 0; j < nG; j++) {
-    if (j === excludeRow) { scores[j] = -Infinity; continue }
-    let dot = 0
-    const base = j * d
-    for (let t = 0; t < d; t++) dot += G[base + t] * q[t]
-    scores[j] = dot
+    if (j === excludeRow) scores[j] = -Infinity
+    else {
+      let dot = 0
+      const base = j * d
+      for (let t = 0; t < d; t++) dot += G[base + t] * q[t]
+      scores[j] = dot
+    }
+    if (!mask || mask[j]) total++
   }
-  // Array normal, no TypedArray: el sort con comparador de un TypedArray es notablemente más lento
-  // en V8 (medido: >1s para 405k filas) que el de un Array plano (medido: decenas de ms).
-  const order = new Array(nG)
-  for (let j = 0; j < nG; j++) order[j] = j
-  order.sort((a, b) => scores[b] - scores[a])
-  const rank = new Int32Array(nG)
-  for (let p = 0; p < nG; p++) rank[order[p]] = p + 1
-  return { scores, order, rank }
+  // `a` va antes que `b` en el ranking
+  const before = (a, b) => scores[a] > scores[b] || (scores[a] === scores[b] && a < b)
+  // min-heap (la PEOR de las guardadas en la raíz) con las M mejores filas visibles
+  const M = Math.min(offset + k, total)
+  const heap = []
+  const up = (i) => { while (i > 0) { const p = (i - 1) >> 1; if (before(heap[p], heap[i])) { [heap[p], heap[i]] = [heap[i], heap[p]]; i = p } else break } }
+  const down = (i) => {
+    for (;;) {
+      const l = 2 * i + 1, r = l + 1
+      let w = i
+      if (l < heap.length && before(heap[w], heap[l])) w = l
+      if (r < heap.length && before(heap[w], heap[r])) w = r
+      if (w === i) return
+      ;[heap[w], heap[i]] = [heap[i], heap[w]]; i = w
+    }
+  }
+  if (M > 0) {
+    for (let j = 0; j < nG; j++) {
+      if (mask && !mask[j]) continue
+      if (heap.length < M) { heap.push(j); up(heap.length - 1) }
+      else if (before(j, heap[0])) { heap[0] = j; down(0) }
+    }
+  }
+  heap.sort((a, b) => (before(a, b) ? -1 : 1))
+  const page = heap.slice(offset, offset + k)
+  const hits = page.map((j) => {
+    const s = scores[j]
+    let r = 1
+    for (let i = 0; i < nG; i++) if (scores[i] > s || (scores[i] === s && i < j)) r++
+    return { row: j, sim: s, rank: r }
+  })
+  return { total, hits }
 }
 
 // El vector fila `i` de una matriz aplanada (N·d).
@@ -117,13 +172,19 @@ export async function loadColumn(name, type) {
 // Mapeo espectro↔pool (para el cross-modal): las matrices *_spec tienen 10.736 filas (galaxias con
 // PRISM); `specToPool[s]` es la fila del pool de la s-ésima; `poolToSpec[i]` la inversa (−1 si esa
 // galaxia no tiene PRISM). Se carga y cachea una vez.
-let _specMap = null
-export async function loadSpecMap(N) {
-  if (_specMap) return _specMap
-  const specToPool = new Int32Array(await (await fetch(`${DATA}/spec_row_to_pool.i32`)).arrayBuffer())
-  const poolToSpec = new Int32Array(N).fill(-1)
-  for (let s = 0; s < specToPool.length; s++) poolToSpec[specToPool[s]] = s
-  _specMap = { specToPool, poolToSpec }
+let _specMap = null   // Promise, como las torres: una sola descarga aunque se pida dos veces a la vez
+export function loadSpecMap(N) {
+  if (!_specMap) {
+    _specMap = (async () => {
+      const res = await fetch(`${DATA}/spec_row_to_pool.i32`)
+      if (!res.ok) throw new Error(`spec_row_to_pool.i32: HTTP ${res.status}`)
+      const specToPool = new Int32Array(await res.arrayBuffer())
+      const poolToSpec = new Int32Array(N).fill(-1)
+      for (let s = 0; s < specToPool.length; s++) poolToSpec[specToPool[s]] = s
+      return { specToPool, poolToSpec }
+    })()
+    _specMap.catch(() => { _specMap = null })
+  }
   return _specMap
 }
 
@@ -161,15 +222,7 @@ export async function search({ man, model, i, source = 'image', target = 'image'
     if (poolMask) { maskG = new Uint8Array(nG); for (let s = 0; s < nG; s++) maskG[s] = poolMask[specToPool[s]] }
     else maskG = null
   }
-  const { scores, order, rank } = fullRank(G, nG, d, q, exclude < 0 ? -1 : exclude)
-  const hits = []
-  let total = 0
-  for (let p = 0; p < nG; p++) {
-    const j = order[p]
-    if (maskG && !maskG[j]) continue
-    if (total >= offset && hits.length < k) hits.push({ row: j, sim: scores[j], rank: rank[j] })
-    total++
-  }
+  const { total, hits } = rankPage(G, nG, d, q, exclude < 0 ? -1 : exclude, maskG, offset, k)
   return { total, hits: hits.map((h) => ({ poolRow: toPool ? toPool[h.row] : h.row, sim: h.sim, rank: h.rank })) }
 }
 

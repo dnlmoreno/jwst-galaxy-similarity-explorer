@@ -32,8 +32,8 @@ import numpy as np
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--spectra", type=Path,
-                    default=Path("/home/dmoreno/MINGAL/galaxy-twin-finder/artifacts/v2.1.0-mr/spectra.h5"))
+    ap.add_argument("--spectra", type=Path, required=True,
+                    help="spectra.h5 de jwst-multimodal-galaxies/scripts/export_explorer.py")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "public/assets/spectra")
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()

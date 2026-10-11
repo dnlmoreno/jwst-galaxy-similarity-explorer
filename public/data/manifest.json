@@ -1,6 +1,6 @@
 {
-  "version": "v2.1.0-mr",
-  "n_objects": 405240,
+  "version": "v3.0.0",
+  "n_objects": 442995,
   "encoders": [
     "m1",
     "m2"
@@ -10,15 +10,15 @@
     "m2": {
       "image_space": "m2_shared",
       "spec_space": "m2_spec",
-      "dim": 64
+      "dim": 256
     }
   },
-  "n_prism": 10736,
+  "n_prism": 10766,
   "spaces": {
     "m1": 64,
     "m2": 64,
-    "m2_shared": 64,
-    "m2_spec": 64
+    "m2_shared": 256,
+    "m2_spec": 256
   },
   "columns": {
     "ra": {
@@ -108,10 +108,10 @@
     }
   },
   "coverage": {
-    "log_mstar": 0.9960689961504293,
-    "log_sfr": 0.9960689961504293,
     "redshift": 1.0,
-    "Av": 0.9999012930609021
+    "log_mstar": 0.9961534554566078,
+    "log_sfr": 0.9961534554566078,
+    "Av": 0.9999300217835416
   },
   "bands_all": [
     "F090W",

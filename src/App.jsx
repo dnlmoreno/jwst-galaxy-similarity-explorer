@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { bandUrl, loadColumn, loadManifest, loadOids, loadSpectrum, rgbUrl, search } from './engine'
+import { bandUrl, loadColumn, loadManifest, loadOids, loadSpecMap, loadSpectrum, prefetchTower, rgbUrl, search } from './engine'
 import Spectrum from './Spectrum'
 import BrandMark from './BrandMark'
 import Landing from './Landing'
@@ -111,21 +111,25 @@ export default function App() {
   const [spectrum, setSpectrum] = useState(null)
   const [page, setPage] = useState(0)
   const [resultsPage, setResultsPage] = useState(0)
-  const idx = useRef({})
   const set = (key, v) => setFlt((p) => ({ ...p, [key]: v }))
 
   useEffect(() => {
     (async () => {
       const m = await loadManifest()
-      const os = await loadOids()
-      idx.current = Object.fromEntries(os.map((o, i) => [o, i]))
+      // Todo lo demás se pide A LA VEZ (antes iba columna por columna, esperando cada una): los
+      // oids, las columnas del catálogo y la leyenda de dispersores.
+      const names = [...NUM, ...CAT, ...BOOL, 'bands_mask', 'ra', 'dec']
+      const [os, datas, spi] = await Promise.all([
+        loadOids(),
+        Promise.all(names.map((name) => loadColumn(name, m.columns[name].type))),
+        fetch('assets/spectra/index.json').then((r) => r.ok ? r.json() : { dispersers: [] }).catch(() => ({ dispersers: [] })),
+      ])
       const c = {}
-      for (const name of [...NUM, ...CAT, ...BOOL, 'bands_mask', 'ra', 'dec']) {
-        const meta = m.columns[name]
-        c[name] = { ...meta, data: await loadColumn(name, meta.type) }
-      }
-      const spi = await fetch('assets/spectra/index.json').then((r) => r.ok ? r.json() : { dispersers: [] }).catch(() => ({ dispersers: [] }))
+      names.forEach((name, j) => { c[name] = { ...m.columns[name], data: datas[j] } })
       setMan(m); setOids(os); setCols(c); setDispersers(spi.dispersers || [])
+      // La torre del encoder por defecto (la usa casi toda búsqueda) se baja en segundo plano mientras
+      // la persona está en la portada o en la grilla, para que la primera búsqueda no la espere.
+      prefetchTower(m.default_encoder)
       // No se auto-selecciona ninguna galaxia: el usuario elige (Random o RA/Dec).
       setStatus(`${m.n_objects.toLocaleString('en')} galaxies · ${m.version}`)
       // Precarga la página 1 del explorer (sin filtro = oids[0..PAGE_SIZE-1], lo primero que se ve
@@ -159,6 +163,17 @@ export default function App() {
   const [source, target] = direction.split(':')
   const encCanCross = !!man?.cross_modal?.[model]
   useEffect(() => { if (!encCanCross && direction !== 'image:image') setDirection('image:image') }, [encCanCross, direction])
+  // Precarga al ELEGIR (antes de la búsqueda): la torre del encoder elegido y, solo si la dirección
+  // usa espectro, el espacio compartido (227 MB el lado imagen) — no se baja si nadie lo pide.
+  useEffect(() => {
+    if (!man) return
+    if (direction === 'image:image') { prefetchTower(model); return }
+    const cm = man.cross_modal?.[model]
+    if (!cm) return
+    if (source === 'image' || target === 'image') prefetchTower(cm.image_space)
+    prefetchTower(cm.spec_space)
+    loadSpecMap(man.n_objects).catch((e) => console.warn('prefetch of the spectrum map failed:', e))
+  }, [man, model, direction, source, target])
 
   const catVal = (name, r) => { const c = cols[name]; const code = c.data[r]; return code ? c.legend[code - 1] : null }
 
@@ -283,7 +298,7 @@ export default function App() {
   // antes de saltar, para poder volver siempre; `back` la saca.
   const pick = (row) => { setHistory((h) => [...h, query]); setQuery(row) }
   const back = () => setHistory((h) => { if (!h.length) return h; setQuery(h[h.length - 1]); return h.slice(0, -1) })
-  const pickFind = () => { const s = find.trim().toLowerCase(); if (!s) return; const hit = oids.find((o) => o.toLowerCase().includes(s)); if (hit) pick(idx.current[hit]) }
+  const pickFind = () => { const s = find.trim().toLowerCase(); if (!s) return; const hit = oids.findIndex((o) => o.toLowerCase().includes(s)); if (hit >= 0) pick(hit) }
   const random = () => pick(Math.floor(Math.random() * oids.length))
   // Búsqueda por coordenadas: NO elige una galaxia por sí sola — muestra la lista completa del
   // catálogo ordenada por cercanía a ese RA/Dec (más cercana primero), igual que el resto de la app

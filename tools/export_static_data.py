@@ -1,5 +1,5 @@
-"""Exporta el payload de datos ESTÁTICO del explorer público, leyendo el bundle de
-`galaxy-twin-finder` en SOLO LECTURA (no lo modifica).
+"""Exporta el payload de datos ESTÁTICO del explorer público, leyendo en SOLO LECTURA el bundle
+que escribe `jwst-multimodal-galaxies` (scripts/export_explorer.py) con los modelos del paper.
 
 El sitio corre 100% en el navegador (GitHub Pages): la similitud es `X @ q` sobre los
 embeddings cargados en el cliente, y los filtros son máscaras booleanas sobre columnas
@@ -25,14 +25,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# Qué se publica en el explorer PÚBLICO: solo M1 y M2 (el M2-CLS del bundle, aquí "m2").
-# M2-FUS NO se publica. Mapa nombre-en-el-bundle → nombre-en-el-sitio. La torre es img→img;
-# *_shared/*_spec el cross-modal (solo M2).
+# Qué se publica: los dos modelos del paper, M1 y M2. Los archivos del bundle ya vienen con el
+# nombre del sitio (lo exporta jwst-multimodal-galaxies, scripts/export_explorer.py): m1 y m2 son
+# los encoders (img→img), m2_shared/m2_spec el espacio compartido de M2 (cross-modal).
 SPACE_MAP = {
     "m1": "m1",
-    "m2_cls": "m2",
-    "m2_cls_shared": "m2_shared",
-    "m2_cls_spec": "m2_spec",
+    "m2": "m2",
+    "m2_shared": "m2_shared",
+    "m2_spec": "m2_spec",
 }
 ENCODERS = ["m1", "m2"]                                    # espacios img→img seleccionables
 DEFAULT_ENCODER = "m2"
@@ -50,8 +50,8 @@ BOOL_COLS = ("has_spec", "morphology_amb")
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bundle", type=Path,
-                    default=Path("/home/dmoreno/MINGAL/galaxy-twin-finder/artifacts/v2.1.0-mr"))
+    ap.add_argument("--bundle", type=Path, required=True,
+                    help="carpeta escrita por jwst-multimodal-galaxies/scripts/export_explorer.py")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "public/data")
     a = ap.parse_args()
     b, out = a.bundle, a.out

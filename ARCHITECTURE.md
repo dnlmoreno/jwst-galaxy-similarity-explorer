@@ -7,7 +7,7 @@ For the short pitch see `README.md`; this is the "how it actually works and wher
 
 ## 1. What this is
 
-A **static, serverless, public web explorer** for the paper: it holds embeddings for **405,240
+A **static, serverless, public web explorer** for the paper: it holds embeddings for **442,995
 JWST galaxies** and lets anyone do **similarity retrieval** (image↔spectrum) and explore each
 galaxy's **morphological, physical and spectroscopic** properties — entirely in the browser, with
 **no backend**.
@@ -16,16 +16,16 @@ The whole thing is designed to be **self-contained and free to host forever**: c
 heavy assets on this repo's own GitHub Releases (or an object store), the app on GitHub Pages, and
 a citable snapshot on Zenodo with a DOI. Nothing runs server-side; there is no database.
 
-It is a **read-only sibling** of the internal app `../galaxy-twin-finder` (a FastAPI+numpy tool
-used for labelling and campaigns). This repo does **not** depend on that one at runtime — it only
-*reads its frozen data bundle once* to generate the static payload (see §3).
+Its data come from the paper's training repository, `../jwst-multimodal-galaxies`, which exports
+the paper's two models (M1 and M2) once into a bundle; this repo *reads that bundle once* to
+generate the static payload (see §3) and does not depend on it at runtime.
 
 ---
 
 ## 2. The big picture — three decoupled layers
 
 ```
-  galaxy-twin-finder/artifacts/v2.1.0-mr/   (the frozen bundle: embeddings, cubes.h5, spectra.h5, catalog)
+  jwst-multimodal-galaxies/results/explorer/<version>/   (the bundle: embeddings, cubes.h5, spectra.h5, catalog)
                     │   READ-ONLY, one-time "bridge"
                     ▼
   tools/*.py  ──►  public/data/ (vectors, catalog, oids)   +   public/assets/ (RGB, band strips, spectra)
@@ -48,26 +48,27 @@ used for labelling and campaigns). This repo does **not** depend on that one at 
 
 ## 3. Where the data comes from (the one-time bridge)
 
-The source of truth is the internal bundle at
-`../galaxy-twin-finder/artifacts/v2.1.0-mr/` (immutable). It contains, for the multi-resolution
-model of the paper:
-- `embeddings_<space>.npy` — L2-normalized float32 vectors (image towers + cross-modal spaces).
-- `cubes.h5` — per-band uint8 stamps (405240 × 8 × 63 × 63), already display-normalized.
+The source of truth is the bundle written by `scripts/export_explorer.py` of the training repo
+(`../jwst-multimodal-galaxies/results/explorer/<version>/`; v3.0.0 holds M1 `5338bdf2` and M2
+`2d29fa74`, with run ids and checkpoint SHA-256 in its `manifest.json`). It contains:
+- `embeddings_<space>.npy` — L2-normalized float32 vectors: `m1`, `m2` (the encoders, 64-d,
+  image→image) and `m2_shared` / `m2_spec` (M2's shared space, 256-d, cross-modal).
+- `cubes.h5` — per-band uint8 stamps (442995 × 8 × 63 × 63), already display-normalized.
 - `spectra.h5` — rest-frame spectra, one group per oid, one subgroup per disperser block.
 - `catalog.parquet`, `oids.parquet`, `spec_oids.parquet`, `manifest.json`.
 
 The `tools/` scripts read this **read-only** and write the static payload into `public/`. This is a
 **build step you run once** (like the bundle itself was generated once from the training repo). After
-that, `public/` is self-contained and the app never touches `galaxy-twin-finder` again.
+that, `public/` is self-contained and the app never touches the training repo again.
 
-> If the bundle path changes, every tool takes a `--bundle` / `--cubes` / `--spectra` flag.
+> Every tool requires its input path (`--bundle` / `--cubes` / `--spectra`); there are no defaults.
 
 ---
 
 ## 4. The build tools (`tools/`)
 
-All run under a Python env with `numpy pandas pyarrow h5py pillow` (the internal repo's
-`galaxy-twin-finder` conda env has them). Each is a one-time, idempotent generator.
+All run under a Python env with `numpy pandas pyarrow h5py pillow` (the training repo's `.venv`
+has them). Each is a one-time, idempotent generator.
 
 | Tool | Reads | Writes | Notes |
 |---|---|---|---|
@@ -79,13 +80,13 @@ All run under a Python env with `numpy pandas pyarrow h5py pillow` (the internal
 Run order doesn't matter (they're independent). Typical:
 ```bash
 python tools/export_static_data.py
-python tools/render_rgb.py        # ~1 h, 405k images
+python tools/render_rgb.py        # ~7 min, 443k images (v3.0.0)
 python tools/render_bands.py      # ~1 h
 python tools/export_spectra_static.py
 ```
 
 **Sharding (important).** `render_rgb.py` and `render_bands.py` write into **256 sub-directories**
-keyed by `sum(bytes(oid)) % 256` (2 hex). This is because a single directory with 405k files breaks
+keyed by `sum(bytes(oid)) % 256` (2 hex). This is because a single directory with 443k files breaks
 static serving (and is slow everywhere). **The exact same hash lives in `src/engine.js`
 (`bandShard`)** — if you change one you MUST change the other, or images 404.
 
@@ -96,11 +97,11 @@ static serving (and is slow everywhere). **The exact same hash lives in `src/eng
 ### `public/data/` — vectors + catalog (small, loads on open)
 - `manifest.json` — the schema: `encoders`, `default_encoder`, `cross_modal`, `n_objects`,
   `n_prism`, `spaces` (dims per space), `columns` (name→{type, legend?}), `bands_all`, `coverage`.
-- `oids.txt` — the 405,240 oids, one per line, in canonical row order (row `i` ↔ vector row `i`).
+- `oids.txt` — the 442,995 oids, one per line, in canonical row order (row `i` ↔ vector row `i`).
 - `vectors/<space>.f16` — raw little-endian float16, `(N × d)` row-per-oid. The similarity matrices.
 - `cols/<name>.f32|.u8|.u16` — one catalog column per file as a typed array (numeric=f32,
   categorical=u8 codes with a legend in the manifest, bool=u8, `bands_mask`=u16 bitmask over `bands_all`).
-- `spec_oids.txt` (10,736 PRISM oids) + `spec_row_to_pool.i32` (spectrum-matrix row → pool row).
+- `spec_oids.txt` (10,766 PRISM oids) + `spec_row_to_pool.i32` (spectrum-matrix row → pool row).
 
 ### `public/assets/` — images + spectra (heavy, loads on demand)
 - `rgb/<sh>/<oid>.webp` — RGB composite (grid cards + detail top).
@@ -108,8 +109,9 @@ static serving (and is slow everywhere). **The exact same hash lives in `src/eng
 - `spectra/<oid>.bin` — packed spectrum, all disperser blocks (see the format in
   `export_spectra_static.py`; parsed by `engine.loadSpectrum`). Plus `index.json` = disperser legend.
 
-**Sizes (current):** vectors ~150 MB · catalog ~30 MB · RGB ~1.6 GB · band strips ~5.4 GB ·
-spectra ~270 MB → **~7.5 GB total**, of which only ~180 MB (data/) is downloaded up-front; assets are
+**Sizes (v3.0.0, measured):** data/ (vectors + catalog) 354 MB · RGB 612 MB · band strips 3.66 GB ·
+spectra 210 MB → **~4.8 GB total**. The catalog loads on open; each vector file loads the first time
+a search needs it (m1/m2 57 MB each, m2_shared 227 MB for the first cross-modal search); assets are
 per-galaxy on demand.
 
 Everything under `public/data/vectors`, `public/data/*.txt/.i32`, and `public/assets/` is
@@ -124,8 +126,13 @@ Plain **Vite + React 19**, no router, no state library. Five files.
 ### `engine.js` — the data + similarity engine (no React)
 The stable API the UI (or any future UI) calls:
 - `loadManifest()`, `loadOids()`, `loadColumn(name, type)` — load `public/data/`.
-- `loadTower(name)` — fetch a `vectors/<name>.f16`, decode float16→`Float32Array` once, cache it.
-- `topK(G, nG, d, q, k, mask, excludeRow)` — the core `G @ q` top-k with a boolean filter mask.
+- `loadTower(name)` — fetch a `vectors/<name>.f16`, decode float16→`Float32Array` (65,536-entry
+  table) once; the *promise* is cached, so a prefetch and the search that needs it share one download.
+- `prefetchTower(name)` — start that download in the background (errors only warn; the search retries).
+- `rankPage(G, nG, d, q, excludeRow, mask, offset, k)` — the core `G @ q`: one page of the ranking
+  restricted to `mask`, with each row's GLOBAL rank, without sorting all N rows (a heap of the
+  `offset+k` best visible rows; ranks by counting). Same rows/ranks as a full stable sort, checked by
+  `node tools/check_search.mjs` against the previous algorithm on the real vectors.
 - `search({ man, model, i, source, target, k, poolMask })` — the high-level call: handles all **4
   directions**. img→img uses the model tower; anything with spectrum uses the shared space
   (`m2_shared` for images, `m2_spec` for spectra); returns `[{poolRow, sim}]`, translating the
@@ -137,7 +144,10 @@ float16 is decoded by hand (`halfToFloat`) because browsers have no stable `Floa
 
 ### `App.jsx` — the whole UI
 State-driven single component. Key pieces:
-- On mount: loads manifest + oids + the catalog columns it needs + the spectra disperser legend.
+- On mount: loads the manifest, then oids + the catalog columns it needs + the spectra disperser
+  legend **in parallel**, then prefetches the default encoder's tower in the background. Choosing a
+  direction with spectrum prefetches M2's shared space (227 MB) and the spectrum map; image→image only
+  prefetches the chosen encoder's tower.
 - `buildMask()` — turns the filter state into a `Uint8Array` boolean mask over the pool (this is
   what makes filtering exact and instant).
 - `run()` — calls `engine.search(...)` on any change of query/model/direction/filters/k.
@@ -176,11 +186,11 @@ against a projection means nothing.
 
 - **float16 vectors** — half the size of float32, measured **99.88% top-20 retrieval fidelity**
   (int8 was rejected at 90.75%). This is why quality is essentially unchanged while the payload halves.
-- **Client-side brute force** — `X @ q` over 405k×64 runs in ~tens of ms in the browser. No FAISS,
+- **Client-side brute force** — `X @ q` over 443k×64 runs in ~tens of ms (443k×256 in ~0.2 s, measured in Node 20) in the browser. No FAISS,
   no server. Filtering is a boolean mask; the ranking never reorders, filters only *remove*.
 - **Image sharding** — 256 subdirs; the hash in `render_*.py` and `engine.bandShard` **must** agree.
 - **Vite dev gotcha** — the huge asset dirs are excluded from Vite's file watcher
-  (`vite.config.js` → `server.watch.ignored`) or chokidar/inotify chokes on 405k files. Consequence:
+  (`vite.config.js` → `server.watch.ignored`) or chokidar/inotify chokes on 443k files. Consequence:
   Vite only serves asset sub-dirs that existed **when it started**, so after (re)rendering images you
   must **restart `npm run dev`** once. This does NOT apply in production (static host serves files directly).
 - **Relative fetch paths + `base: './'`** — all data/asset URLs are relative (`data/…`, `assets/…`),
@@ -220,7 +230,7 @@ Requires `public/data/` and `public/assets/` to be generated (§4). If you re-re
 ## 11. Deployment (planned, not yet done)
 
 - **Code** → GitHub repo (small).
-- **`public/data/` + `public/assets/`** (~7.5 GB) → this repo's **GitHub Releases** (2 GB/file, free
+- **`public/data/` + `public/assets/`** (~4.8 GB) → this repo's **GitHub Releases** (2 GB/file, free
   CDN with CORS) or an object store (Cloudflare R2, 10 GB free, free egress). The app fetches them by
   the relative paths, so the base URL is configured once.
 - **App** → GitHub Pages (build with `npm run build`, publish `dist/`).
