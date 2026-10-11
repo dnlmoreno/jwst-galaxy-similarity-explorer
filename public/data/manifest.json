@@ -10,7 +10,8 @@
     "m2": {
       "image_space": "m2_shared",
       "spec_space": "m2_spec",
-      "dim": 256
+      "dim": 256,
+      "image_space_prism": "m2_shared_prism"
     }
   },
   "n_prism": 10766,
@@ -18,7 +19,8 @@
     "m1": 64,
     "m2": 64,
     "m2_shared": 256,
-    "m2_spec": 256
+    "m2_spec": 256,
+    "m2_shared_prism": 256
   },
   "columns": {
     "ra": {
@@ -122,5 +124,10 @@
     "F356W",
     "F410M",
     "F444W"
-  ]
+  ],
+  "oids": {
+    "encoding": "u8_delta",
+    "file": "oids_delta.u8",
+    "first": 22
+  }
 }

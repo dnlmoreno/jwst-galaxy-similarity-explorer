@@ -9,6 +9,12 @@ del catálogo. Este script deja todo en un formato compacto y directo de cargar 
     vectors/<space>.f16          little-endian float16, (N × d) fila por oid — se hace `@ q`
     cols/<name>.f32|.u8|.u16     una columna del catálogo por archivo (typed array)
     oids.txt                     los N oids, uno por línea (orden canónico = filas de todo)
+    oids_delta.u8                los mismos oids en binario cuando son enteros crecientes con saltos
+                                 ≤255: primer oid en el manifest + N-1 diferencias u8 (0,44 MB en vez
+                                 de 3 MB); la web lo prefiere si el manifest lo declara (`oids`)
+    vectors/<img>_prism.f16      filas del espacio compartido de imagen SOLO de las galaxias con
+                                 PRISM, en el orden de *_spec: lo que necesita la búsqueda conjunta
+                                 (5,5 MB en vez de los 227 MB del espacio completo)
     spec_oids.txt                los oids con PRISM (orden de las matrices *_spec)
     spec_row_to_pool.i32         fila-espectro → fila-pool, para pintar la galaxia recuperada
     manifest.json                dims, columnas + tipos + leyendas, cross_modal, conteos
@@ -136,17 +142,35 @@ def main() -> None:
     spec_oids = pd.read_parquet(b / "spec_oids.parquet")["oid"].tolist()
     (out / "spec_oids.txt").write_text("\n".join(spec_oids))
     row = {o: i for i, o in enumerate(oids)}
-    np.array([row[o] for o in spec_oids], np.int32).tofile(out / "spec_row_to_pool.i32")
+    spec_rows = np.array([row[o] for o in spec_oids], np.int32)
+    spec_rows.tofile(out / "spec_row_to_pool.i32")
+
+    # filas de imagen del espacio compartido de las galaxias con PRISM (búsqueda conjunta)
+    cross_modal = {}
+    for enc, info in CROSS_MODAL.items():
+        name = f"{info['image_space']}_prism"
+        X = np.load(b / f"embeddings_{info['image_space']}.npy")[spec_rows]
+        X.astype("<f2").tofile(out / "vectors" / f"{name}.f16")
+        dims[name] = int(X.shape[1])
+        cross_modal[enc] = {**info, "dim": dims[info["image_space"]], "image_space_prism": name}
+        print(f"  vectors/{name}.f16  {X.shape}  {X.astype('<f2').nbytes/1e6:.1f} MB")
 
     (out / "oids.txt").write_text("\n".join(oids))
-    cross_modal = {enc: {**info, "dim": dims[info["image_space"]]}
-                   for enc, info in CROSS_MODAL.items()}
+    oids_meta = {"encoding": "text", "file": "oids.txt"}
+    if all(o.isdigit() for o in oids):
+        ints = np.array([int(o) for o in oids], np.int64)
+        delta = np.diff(ints)
+        if [str(v) for v in ints] == oids and (delta > 0).all() and (delta <= 255).all():
+            delta.astype(np.uint8).tofile(out / "oids_delta.u8")
+            oids_meta = {"encoding": "u8_delta", "file": "oids_delta.u8", "first": int(ints[0])}
+            print(f"  oids_delta.u8  {delta.size:,} B (oids.txt {(out / 'oids.txt').stat().st_size:,} B)")
     manifest = {
         "version": man["version"], "n_objects": N,
         "encoders": ENCODERS, "default_encoder": DEFAULT_ENCODER,
         "cross_modal": cross_modal, "n_prism": len(spec_oids),
         "spaces": dims, "columns": cols_meta,
         "coverage": man.get("coverage", {}), "bands_all": bands_all,
+        "oids": oids_meta,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print(f"\n[ok] → {out}")

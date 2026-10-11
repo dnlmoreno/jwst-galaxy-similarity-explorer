@@ -15,11 +15,75 @@ export const bandShard = (oid) => {
 export const bandUrl = (oid) => `${DATA_A}/bands/${bandShard(oid)}/${oid}.webp`
 export const rgbUrl = (oid) => `${DATA_A}/rgb/${bandShard(oid)}/${oid}.webp`
 
-export async function loadManifest() {
-  return (await fetch(`${DATA}/manifest.json`)).json()
+// Todo lo que se descarga se cachea como PROMESA por nombre: dos pedidos simultáneos (p.ej. el
+// doble efecto de React StrictMode en `npm run dev`, o una precarga y la búsqueda que la necesita)
+// comparten una sola descarga. Si falla, sale del caché para que el próximo intento reintente.
+const _cache = new Map()
+function cached(key, make) {
+  if (!_cache.has(key)) {
+    const p = make()
+    p.catch(() => _cache.delete(key))
+    _cache.set(key, p)
+  }
+  return _cache.get(key)
 }
-export async function loadOids() {
-  return (await (await fetch(`${DATA}/oids.txt`)).text()).split('\n')
+async function get(url) {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+  return res
+}
+
+export function loadManifest() {
+  return cached('manifest', async () => (await get(`${DATA}/manifest.json`)).json())
+}
+// Los oids en binario si el manifest lo declara (`oids.encoding = u8_delta`: primer oid + N-1
+// diferencias u8, 0,44 MB) y si no el texto de siempre (oids.txt, 3 MB). Mismos strings en ambos casos.
+export function loadOids(man) {
+  return cached('oids', async () => {
+    const enc = man?.oids
+    if (enc?.encoding === 'u8_delta') {
+      const delta = new Uint8Array(await (await get(`${DATA}/${enc.file}`)).arrayBuffer())
+      if (delta.length !== man.n_objects - 1) throw new Error(`${enc.file}: ${delta.length} deltas for ${man.n_objects} oids`)
+      const out = new Array(man.n_objects)
+      let v = enc.first
+      out[0] = String(v)
+      for (let i = 0; i < delta.length; i++) { v += delta[i]; out[i + 1] = String(v) }
+      return out
+    }
+    return (await (await get(`${DATA}/oids.txt`)).text()).split('\n')
+  })
+}
+export function loadSpectraIndex() {
+  return cached('spectra-index', async () => (await get(`${DATA_A}/spectra/index.json`)).json())
+}
+
+// Progreso de las descargas grandes (los vectores): la app se suscribe para mostrar
+// "Downloading … MB (45%)" en vez de un "Searching…" que parece colgado.
+const _progress = new Set()
+export function onDownloadProgress(fn) { _progress.add(fn); return () => _progress.delete(fn) }
+const _active = new Map()   // name → {loaded, total}
+function report() { const list = [..._active.entries()].map(([name, p]) => ({ name, ...p })); for (const fn of _progress) fn(list) }
+
+// Descarga con progreso: lee el cuerpo por partes (fetch streaming) y llena un buffer del tamaño
+// declarado por Content-Length (si no lo hay, junta las partes).
+async function download(url, name) {
+  const res = await get(url)
+  const total = Number(res.headers.get('content-length')) || 0
+  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer())
+  const out = new Uint8Array(total), reader = res.body.getReader()
+  let loaded = 0, last = 0
+  _active.set(name, { loaded, total }); report()
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (loaded + value.length > total) throw new Error(`${url}: more bytes than Content-Length ${total}`)
+      out.set(value, loaded); loaded += value.length
+      if (loaded - last > total / 100) { last = loaded; _active.set(name, { loaded, total }); report() }
+    }
+  } finally { _active.delete(name); report() }
+  if (loaded !== total) throw new Error(`${url}: got ${loaded} of ${total} bytes`)
+  return out
 }
 
 // half-float (IEEE 754 binary16) → Number. Se decodifica la matriz entera una vez al cargar cada
@@ -45,28 +109,39 @@ function f16ToF32(u16) {
   return out
 }
 
-// Se cachea la PROMESA (no el resultado): una precarga en curso y la búsqueda que la necesita
-// comparten la misma descarga en vez de bajar el archivo dos veces. Si falla, se saca del caché
-// para que el próximo intento reintente (y el error llega a quien la espera).
-const _towers = new Map()   // name → Promise<Float32Array (N·d)>
+// Una matriz de vectores completa (`vectors/<name>.f16`), decodificada a Float32Array una vez.
 export function loadTower(name) {
-  if (!_towers.has(name)) {
-    const p = (async () => {
-      const res = await fetch(`${DATA}/vectors/${name}.f16`)
-      if (!res.ok) throw new Error(`vectors/${name}.f16: HTTP ${res.status}`)
-      return f16ToF32(new Uint16Array(await res.arrayBuffer()))
-    })()
-    p.catch(() => _towers.delete(name))
-    _towers.set(name, p)
+  return cached(`tower:${name}`, async () => {
+    const bytes = await download(`${DATA}/vectors/${name}.f16`, name)
+    return f16ToF32(new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2))
+  })
+}
+
+// UNA fila de una matriz de vectores, sin bajar el archivo: HTTP Range de `d` float16 (512 bytes con
+// d = 256). Es lo que necesita imagen→espectro (el vector de la galaxia query en el espacio
+// compartido de imágenes, 227 MB entero). Si la matriz ya está cargada se usa esa. Si el servidor
+// ignora el Range (responde 200 con el archivo completo), se aprovecha esa descarga como la matriz.
+export async function loadRow(name, d, i) {
+  const key = `tower:${name}`
+  if (_cache.has(key)) return rowOf(await _cache.get(key), d, i)
+  const res = await fetch(`${DATA}/vectors/${name}.f16`, { headers: { Range: `bytes=${i * d * 2}-${(i + 1) * d * 2 - 1}` } })
+  if (res.status === 206) {
+    const buf = await res.arrayBuffer()
+    if (buf.byteLength !== d * 2) throw new Error(`vectors/${name}.f16 row ${i}: got ${buf.byteLength} bytes`)
+    return f16ToF32(new Uint16Array(buf))
   }
-  return _towers.get(name)
+  if (!res.ok) throw new Error(`vectors/${name}.f16: HTTP ${res.status}`)
+  console.warn(`vectors/${name}.f16: the server ignored the Range request; using the whole file`)
+  const all = f16ToF32(new Uint16Array(await res.arrayBuffer()))
+  _cache.set(key, Promise.resolve(all))
+  return rowOf(all, d, i)
 }
 
 // Precarga en segundo plano (no bloquea): la usa la app apenas carga el catálogo (la torre por
 // defecto) y al elegir una dirección con espectro (el espacio compartido). Un fallo se avisa en la
 // consola; la búsqueda real lo reintenta y muestra el error si persiste.
 export function prefetchTower(name) {
-  loadTower(name).catch((e) => console.warn(`prefetch of ${name} failed:`, e))
+  return loadTower(name).catch((e) => console.warn(`prefetch of ${name} failed:`, e))
 }
 
 // Página `offset…offset+k` del ranking de la galería (matriz `G`, `nG` filas × `d`) contra `q`,
@@ -162,11 +237,13 @@ export async function loadSpectrum(oid, dispersers) {
 }
 
 // Una columna del catálogo como typed array (f32 numérica · u8 categórica/bool · u16 bitmask).
-export async function loadColumn(name, type) {
-  const buf = await (await fetch(`${DATA}/cols/${name}.${type}`)).arrayBuffer()
-  if (type === 'f32') return new Float32Array(buf)
-  if (type === 'u16') return new Uint16Array(buf)
-  return new Uint8Array(buf)
+export function loadColumn(name, type) {
+  return cached(`col:${name}`, async () => {
+    const buf = await (await get(`${DATA}/cols/${name}.${type}`)).arrayBuffer()
+    if (type === 'f32') return new Float32Array(buf)
+    if (type === 'u16') return new Uint16Array(buf)
+    return new Uint8Array(buf)
+  })
 }
 
 // Mapeo espectro↔pool (para el cross-modal): las matrices *_spec tienen 10.736 filas (galaxias con
@@ -188,7 +265,40 @@ export function loadSpecMap(N) {
   return _specMap
 }
 
-// Búsqueda en cualquiera de las 4 direcciones. `i` = fila del pool del oid query; `source`/`target`
+// Galería CONJUNTA (imagen + espectro) de M2, una fila por galaxia con PRISM, en el orden de `m2_spec`:
+// el promedio normalizado de su vector de imagen y su vector de espectro en el espacio compartido
+// (|u_i + u_s|⁻¹ (u_i + u_s)). Se arma en el navegador a partir de los archivos que ya existen (no hay
+// datos nuevos) y se cachea. Función del explorer, no un resultado del paper: medido sobre las 1.101
+// galaxias de test con PRISM, sus 10 vecinos tienen |Δz|/(1+z) mediano 0,048 (imagen→imagen 0,086,
+// espectro→espectro 0,035) y |Δlog M★| mediano 0,30 (0,35 y 0,34) — docs/methods.md del repo del paper.
+let _joint = null
+export function loadJoint(man) {
+  if (!_joint) {
+    _joint = (async () => {
+      const cm = man.cross_modal.m2
+      // Solo las filas de imagen de las galaxias con PRISM (`<image_space>_prism`, 5,5 MB, en el
+      // orden de `m2_spec`), no el espacio de imagen completo (227 MB).
+      const [I, S] = await Promise.all([loadTower(cm.image_space_prism), loadTower(cm.spec_space)])
+      const d = man.spaces[cm.spec_space], n = man.n_prism
+      if (man.spaces[cm.image_space_prism] !== d) throw new Error('image and spectrum spaces differ in dimension')
+      if (I.length !== n * d || S.length !== n * d) throw new Error('joint gallery: rows differ from n_prism')
+      const J = new Float32Array(n * d)
+      for (let s = 0; s < n; s++) {
+        const a = s * d, b = s * d
+        let norm = 0
+        for (let t = 0; t < d; t++) { const v = I[a + t] + S[b + t]; J[b + t] = v; norm += v * v }
+        norm = Math.sqrt(norm)
+        if (!(norm > 0)) throw new Error(`joint vector of spectrum row ${s} has zero norm`)
+        for (let t = 0; t < d; t++) J[b + t] /= norm
+      }
+      return J
+    })()
+    _joint.catch(() => { _joint = null })
+  }
+  return _joint
+}
+
+// Búsqueda en cualquiera de las 4 direcciones (más la conjunta, `joint`→`joint`). `i` = fila del pool del oid query; `source`/`target`
 // ∈ {image, spectrum}. img→img usa la torre del modelo; cualquier modo con espectro usa el espacio
 // COMPARTIDO (imagen=`m2_shared`, espectro=`m2_spec`). Devuelve `{hits, total}` — `hits` son
 // `[{poolRow, sim, rank}]`, la galería de espectro se traduce a filas del pool para poder mostrar la
@@ -197,13 +307,26 @@ export function loadSpecMap(N) {
 // sobre ese ranking ya filtrado (página siguiente = mismo ranking, más adelante), y `total` es cuántas
 // galaxias pasan el filtro en total — para poder mostrar "51–100 de 12.205" y saber cuándo parar.
 export async function search({ man, model, i, source = 'image', target = 'image', k = 24, offset = 0, poolMask = null }) {
+  if ((source === 'joint') !== (target === 'joint')) throw new Error('joint search is joint → joint only')
+  if (source === 'joint') {
+    const { specToPool, poolToSpec } = await loadSpecMap(man.n_objects)
+    const s = poolToSpec[i]
+    if (s < 0) return null                       // la query no tiene espectro PRISM
+    const J = await loadJoint(man), d = man.spaces[man.cross_modal.m2.spec_space], nG = man.n_prism
+    let maskG = null
+    if (poolMask) { maskG = new Uint8Array(nG); for (let r = 0; r < nG; r++) maskG[r] = poolMask[specToPool[r]] }
+    const { total, hits } = rankPage(J, nG, d, rowOf(J, d, s), s, maskG, offset, k)
+    return { total, hits: hits.map((h) => ({ poolRow: specToPool[h.row], sim: h.sim, rank: h.rank })) }
+  }
   const cross = !(source === 'image' && target === 'image')
   const imgSpace = cross ? 'm2_shared' : model
   const d = man.spaces[cross ? 'm2_shared' : model]
 
-  // vector query
+  // vector query (imagen→espectro: solo la fila de la query, sin bajar el espacio de imagen entero)
   let q
-  if (source === 'image') {
+  if (source === 'image' && target === 'spectrum') {
+    q = await loadRow(imgSpace, d, i)
+  } else if (source === 'image') {
     q = rowOf(await loadTower(imgSpace), d, i)
   } else {
     const { poolToSpec } = await loadSpecMap(man.n_objects)

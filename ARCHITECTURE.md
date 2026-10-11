@@ -98,6 +98,10 @@ static serving (and is slow everywhere). **The exact same hash lives in `src/eng
 - `manifest.json` — the schema: `encoders`, `default_encoder`, `cross_modal`, `n_objects`,
   `n_prism`, `spaces` (dims per space), `columns` (name→{type, legend?}), `bands_all`, `coverage`.
 - `oids.txt` — the 442,995 oids, one per line, in canonical row order (row `i` ↔ vector row `i`).
+  The site loads `oids_delta.u8` instead when the manifest declares it (`oids.encoding = u8_delta`:
+  first oid + N−1 u8 differences, 0.44 MB instead of 3 MB; same strings, checked).
+- `vectors/m2_shared_prism.f16` — the image rows of M2's shared space for the PRISM galaxies only, in
+  `m2_spec` order (5.5 MB): all the joint search needs, instead of the whole 227 MB image side.
 - `vectors/<space>.f16` — raw little-endian float16, `(N × d)` row-per-oid. The similarity matrices.
 - `cols/<name>.f32|.u8|.u16` — one catalog column per file as a typed array (numeric=f32,
   categorical=u8 codes with a legend in the manifest, bool=u8, `bands_mask`=u16 bitmask over `bands_all`).
@@ -144,10 +148,17 @@ float16 is decoded by hand (`halfToFloat`) because browsers have no stable `Floa
 
 ### `App.jsx` — the whole UI
 State-driven single component. Key pieces:
-- On mount: loads the manifest, then oids + the catalog columns it needs + the spectra disperser
-  legend **in parallel**, then prefetches the default encoder's tower in the background. Choosing a
-  direction with spectrum prefetches M2's shared space (227 MB) and the spectrum map; image→image only
-  prefetches the chosen encoder's tower.
+- On mount: the manifest, then **what the landing page needs** (oids + `morphology_name`, ~0.9 MB),
+  shown as soon as it arrives; then the rest of the catalog columns **in parallel**; then, in
+  series, the default encoder's tower (57 MB) and the spectrum side (5.5 MB + spectrum map).
+  Every download is cached as a promise (`cached` in engine.js), so concurrent requests — a prefetch
+  and the search that needs it, or React StrictMode's double effect in `npm run dev` — share one.
+- Choosing a direction prefetches only what it uses: image→image the encoder's tower; image→spectrum
+  the spectra (the query's image row is fetched alone with an HTTP Range request, 512 B, `loadRow`);
+  spectrum→image the spectra + the whole image side of the shared space (227 MB, the gallery is
+  every galaxy — the one unavoidable large download); joint the spectra + `m2_shared_prism`.
+- Large downloads report progress (`onDownloadProgress`); while a search waits for one, the status
+  reads "Downloading M2 vectors · 23 / 57 MB (40%) — only the first time".
 - `buildMask()` — turns the filter state into a `Uint8Array` boolean mask over the pool (this is
   what makes filtering exact and instant).
 - `run()` — calls `engine.search(...)` on any change of query/model/direction/filters/k.
@@ -175,6 +186,11 @@ published here):
 Search directions (the `search` control), only PRISM galaxies participate on the spectrum side
 (the spectral encoder was trained on PRISM only):
 `Image→Image` · `Image→Spectrum` · `Spectrum→Image` · `Spectrum→Spectrum`.
+Plus **`Image + Spectrum → Image + Spectrum`** (M2, galaxies with PRISM only): each galaxy's joint
+vector is the normalized mean of its image and spectrum vectors in the shared space, built in the
+browser from `m2_shared` + `m2_spec` (`engine.loadJoint`, no extra data). An explorer feature, not a
+paper result; measured on the 1,101 test galaxies with PRISM (10 neighbours among the 10,766): median
+|Δz|/(1+z) 0.048 (image→image 0.086, spectrum→spectrum 0.035) and median |Δlog M★| 0.30 (0.35, 0.34).
 
 `Image→Image` ranks in the tower; the three cross-modal ones rank in the shared projection space
 where an image vector and a spectrum vector are comparable. **Never mix spaces** — ranking a tower

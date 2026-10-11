@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { bandUrl, loadColumn, loadManifest, loadOids, loadSpecMap, loadSpectrum, prefetchTower, rgbUrl, search } from './engine'
+import { bandUrl, loadColumn, loadManifest, loadOids, loadSpecMap, loadSpectraIndex, loadSpectrum, onDownloadProgress, prefetchTower, rgbUrl, search } from './engine'
 import Spectrum from './Spectrum'
 import BrandMark from './BrandMark'
 import Landing from './Landing'
@@ -28,7 +28,11 @@ const DIRECTIONS = [
   { v: 'image:spectrum', label: 'Image → Spectrum' },
   { v: 'spectrum:image', label: 'Spectrum → Image' },
   { v: 'spectrum:spectrum', label: 'Spectrum → Spectrum' },
+  // galaxias con PRISM: promedio de imagen y espectro en el espacio compartido (engine.loadJoint)
+  { v: 'joint:joint', label: 'Image + Spectrum → Image + Spectrum' },
 ]
+// Nombre legible de cada archivo de vectores en el aviso de descarga.
+const DL_LABEL = { m1: 'M1 vectors', m2: 'M2 vectors', m2_shared: 'M2 image vectors (shared space)', m2_spec: 'M2 spectrum vectors', m2_shared_prism: 'M2 image vectors (PRISM galaxies)' }
 const EMPTY = { zmin: '', zmax: '', mmin: '', mmax: '', smin: '', smax: '', field: '', morph: '', hasSpec: false }
 const fmt = (v) => (v == null || !Number.isFinite(v) ? '—' : Number(v).toFixed(2))
 
@@ -93,6 +97,8 @@ export default function App() {
   const [man, setMan] = useState(null)
   const [oids, setOids] = useState(null)
   const [cols, setCols] = useState(null)
+  const [wallCols, setWallCols] = useState(null)   // lo único que necesita la portada, antes que el resto
+  const [downloads, setDownloads] = useState([])  // descargas grandes en curso [{name, loaded, total}]
   const [model, setModel] = useState('m2')
   const [direction, setDirection] = useState('image:image')
   const [query, setQuery] = useState(null)
@@ -116,20 +122,33 @@ export default function App() {
   useEffect(() => {
     (async () => {
       const m = await loadManifest()
-      // Todo lo demás se pide A LA VEZ (antes iba columna por columna, esperando cada una): los
-      // oids, las columnas del catálogo y la leyenda de dispersores.
+      // 1) Lo que necesita la PORTADA (los oids y la morfología, para el muro): 0,9 MB. Se muestra
+      //    apenas llega, sin esperar el resto del catálogo.
+      const morph = 'morphology_name'
+      const [os, morphData] = await Promise.all([loadOids(m), loadColumn(morph, m.columns[morph].type)])
+      setMan(m); setOids(os); setWallCols({ [morph]: { ...m.columns[morph], data: morphData } })
+      // 2) El resto del catálogo, todo A LA VEZ, mientras la persona ve la portada.
       const names = [...NUM, ...CAT, ...BOOL, 'bands_mask', 'ra', 'dec']
-      const [os, datas, spi] = await Promise.all([
-        loadOids(),
+      const [datas, spi] = await Promise.all([
         Promise.all(names.map((name) => loadColumn(name, m.columns[name].type))),
-        fetch('assets/spectra/index.json').then((r) => r.ok ? r.json() : { dispersers: [] }).catch(() => ({ dispersers: [] })),
+        // sin la leyenda de dispersores los espectros no se etiquetan, pero el resto del sitio sirve:
+        // se avisa en la consola y se sigue (antes ya era así)
+        loadSpectraIndex().catch((e) => { console.error('assets/spectra/index.json:', e); return { dispersers: [] } }),
       ])
       const c = {}
       names.forEach((name, j) => { c[name] = { ...m.columns[name], data: datas[j] } })
-      setMan(m); setOids(os); setCols(c); setDispersers(spi.dispersers || [])
-      // La torre del encoder por defecto (la usa casi toda búsqueda) se baja en segundo plano mientras
-      // la persona está en la portada o en la grilla, para que la primera búsqueda no la espere.
-      prefetchTower(m.default_encoder)
+      setCols(c); setDispersers(spi.dispersers || [])
+      // 3) Precargas, en orden de uso: la torre del encoder por defecto (57 MB; casi toda búsqueda
+      //    la usa) y después lo chico de las búsquedas con espectro (5,5 MB + el mapa espectro↔pool).
+      //    En serie para no repartir el ancho de banda: la torre por defecto queda lista antes.
+      ;(async () => {
+        await prefetchTower(m.default_encoder)
+        const cm = m.cross_modal?.[m.default_encoder]
+        if (cm) {
+          prefetchTower(cm.spec_space)
+          loadSpecMap(m.n_objects).catch((e) => console.warn('prefetch of the spectrum map failed:', e))
+        }
+      })()
       // No se auto-selecciona ninguna galaxia: el usuario elige (Random o RA/Dec).
       setStatus(`${m.n_objects.toLocaleString('en')} galaxies · ${m.version}`)
       // Precarga la página 1 del explorer (sin filtro = oids[0..PAGE_SIZE-1], lo primero que se ve
@@ -138,6 +157,7 @@ export default function App() {
       // Landing.jsx, fetchpriority="low"), esto SÍ es lo próximo que se va a mostrar.
       for (let i = 0; i < Math.min(PAGE_SIZE, os.length); i++) new Image().src = rgbUrl(os[i])
     })().catch((e) => setStatus('error: ' + e.message))
+    return onDownloadProgress(setDownloads)
   }, [])
 
   // Espectro rest-frame de la query (si tiene): se pide su .bin al cambiar de query.
@@ -163,17 +183,22 @@ export default function App() {
   const [source, target] = direction.split(':')
   const encCanCross = !!man?.cross_modal?.[model]
   useEffect(() => { if (!encCanCross && direction !== 'image:image') setDirection('image:image') }, [encCanCross, direction])
-  // Precarga al ELEGIR (antes de la búsqueda): la torre del encoder elegido y, solo si la dirección
-  // usa espectro, el espacio compartido (227 MB el lado imagen) — no se baja si nadie lo pide.
+  // Precarga al ELEGIR (antes de la búsqueda) solo lo que esa dirección va a usar:
+  //   imagen→imagen      la torre del encoder (57 MB)
+  //   imagen→espectro    los espectros (5,5 MB); de la imagen basta la fila de la query (Range, 512 B)
+  //   espectro→espectro  los espectros
+  //   espectro→imagen    los espectros + el espacio de imagen COMPLETO (227 MB: la galería son todas)
+  //   conjunta           los espectros + las filas de imagen de las galaxias con PRISM (5,5 MB)
   useEffect(() => {
     if (!man) return
     if (direction === 'image:image') { prefetchTower(model); return }
     const cm = man.cross_modal?.[model]
     if (!cm) return
-    if (source === 'image' || target === 'image') prefetchTower(cm.image_space)
     prefetchTower(cm.spec_space)
     loadSpecMap(man.n_objects).catch((e) => console.warn('prefetch of the spectrum map failed:', e))
-  }, [man, model, direction, source, target])
+    if (direction === 'spectrum:image') prefetchTower(cm.image_space)
+    if (direction === 'joint:joint') prefetchTower(cm.image_space_prism)
+  }, [man, model, direction])
 
   const catVal = (name, r) => { const c = cols[name]; const code = c.data[r]; return code ? c.legend[code - 1] : null }
 
@@ -298,6 +323,11 @@ export default function App() {
   // antes de saltar, para poder volver siempre; `back` la saca.
   const pick = (row) => { setHistory((h) => [...h, query]); setQuery(row) }
   const back = () => setHistory((h) => { if (!h.length) return h; setQuery(h[h.length - 1]); return h.slice(0, -1) })
+  // Volver al INICIO del explorador de una vez (la grilla sin galaxia elegida), sin importar cuántas
+  // galaxias se recorrieron: vacía la historia, suelta la galaxia y la búsqueda por coordenadas, y
+  // vuelve a la página 1 de la grilla.
+  // Mantiene modelo, dirección y filtros (son preferencias, no parte del recorrido).
+  const home = () => { setHistory([]); setQuery(null); setCoordQuery(null); setPage(0) }
   const pickFind = () => { const s = find.trim().toLowerCase(); if (!s) return; const hit = oids.findIndex((o) => o.toLowerCase().includes(s)); if (hit >= 0) pick(hit) }
   const random = () => pick(Math.floor(Math.random() * oids.length))
   // Búsqueda por coordenadas: NO elige una galaxia por sí sola — muestra la lista completa del
@@ -320,6 +350,7 @@ export default function App() {
   })
   const Q = query != null && cols ? row(query) : null
   const specTarget = results?.target === 'spectrum'
+  const jointTarget = results?.target === 'joint'
   const RANGE = (a, b, lbl) => (
     <div className="frow"><span>{lbl}</span>
       <input value={flt[a]} placeholder="Min" onChange={(e) => set(a, e.target.value)} />
@@ -337,7 +368,7 @@ export default function App() {
       <button key={poolRow} className="card" onClick={() => pick(poolRow)}>
         {rank != null && <span className="rank">#{rank}</span>}
         <RgbImg oid={r.oid} />
-        {sim != null && <div className="sim">Sim {sim.toFixed(3)}{specTarget && <em> Spec</em>}</div>}
+        {sim != null && <div className="sim">Sim {sim.toFixed(3)}{specTarget && <em> Spec</em>}{jointTarget && <em> Img+Spec</em>}</div>}
         {arcsec != null && <div className="sim">{arcsec < 10 ? arcsec.toFixed(2) : arcsec.toFixed(0)}″ away</div>}
         <div className="props-list">
           <div className="prow"><span className="pk">Field</span><span className="pv">{r.field}</span></div>
@@ -357,7 +388,7 @@ export default function App() {
     )
   }
 
-  if (!entered) return <Landing man={man} oids={oids} cols={cols} onEnter={() => setEntered(true)} />
+  if (!entered) return <Landing man={man} oids={oids} cols={cols ?? wallCols} onEnter={() => setEntered(true)} />
 
   return (
     <div className="app">
@@ -385,6 +416,7 @@ export default function App() {
           </label>
           <div style={{ flex: 1 }} />
           {history.length > 0 && <button onClick={back}>← Back</button>}
+          {(query != null || coordQuery) && <button onClick={home} title="Back to browsing, with no galaxy selected">⌂ Home</button>}
           <label>RA/Dec
             <input className="coord" value={ra} placeholder="RA°" onChange={(e) => setRa(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goCoord()} />
             <input className="coord" value={dec} placeholder="Dec°" onChange={(e) => setDec(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goCoord()} />
@@ -428,7 +460,7 @@ export default function App() {
                   {Q.morph && <span className="tag neutral">{Q.morph}</span>}
                   {Q.prism && <span className="tag prism">PRISM</span>}
                   {Q.gratings && <span className="tag gratings">Gratings</span>}
-                  {source === 'spectrum' && !Q.prism && <span className="tag warn">No PRISM</span>}
+                  {source !== 'image' && !Q.prism && <span className="tag warn">No PRISM</span>}
                 </div>
                 <div className={`detail ${Q.spec ? 'split' : ''}`}>
                   <div className="detail-left">
@@ -512,14 +544,16 @@ export default function App() {
               </>
             )}
             {err && <div className="err">{err}</div>}
-            {busy && <div className="status">Searching…</div>}
+            {busy && <div className="status">{downloads.length
+              ? 'Downloading ' + downloads.map((dl) => `${DL_LABEL[dl.name] || dl.name} · ${(dl.loaded / 1e6).toFixed(0)} / ${(dl.total / 1e6).toFixed(0)} MB (${Math.round(100 * dl.loaded / dl.total)}%)`).join(' · ') + ' — only the first time'
+              : 'Searching…'}</div>}
             {results && cols && !err && (() => {
               const resultsTotalPages = Math.max(1, Math.ceil(results.total / PAGE_SIZE))
               const rangeLabel = `${(resultsPage * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((resultsPage + 1) * PAGE_SIZE, results.total).toLocaleString('en')} of ${results.total.toLocaleString('en')}`
               return (
                 <>
                   <div className="status">
-                    {rangeLabel} nearest {specTarget ? 'spectra' : 'images'} · {ENC_LABEL[results.model]} ·{' '}
+                    {rangeLabel} nearest {specTarget ? 'spectra' : jointTarget ? 'galaxies by image + spectrum (PRISM galaxies; mean of both in the shared space)' : 'images'} · {ENC_LABEL[results.model]} ·{' '}
                     {results.source[0]}→{results.target[0]} · {results.ms} ms (in your browser)
                   </div>
                   <Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} rangeLabel={rangeLabel} />
