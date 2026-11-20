@@ -18,7 +18,16 @@ function Arrow() {
 }
 
 // Columnas del catálogo que la app usa (filtrar + mostrar). Sus tipos salen del manifest.
-const NUM = ['redshift', 'log_mstar', 'log_sfr']
+const NUM = ['redshift', 'log_mstar', 'log_sfr', 'Av']
+// Filtros de rango: columna, claves de mínimo y máximo en `flt`, y etiqueta. Una sola lista para la
+// máscara, el conteo de filtros activos y el panel (Av agregado 2026-11-20: estaba exportada y no
+// se usaba).
+const RANGES = [
+  { col: 'redshift', lo: 'zmin', hi: 'zmax', label: 'Redshift' },
+  { col: 'log_mstar', lo: 'mmin', hi: 'mmax', label: 'Log M★' },
+  { col: 'log_sfr', lo: 'smin', hi: 'smax', label: 'Log SFR' },
+  { col: 'Av', lo: 'avmin', hi: 'avmax', label: <>Dust A<sub>V</sub></> },
+]
 const CAT = ['field', 'morphology_name']
 const BOOL = ['has_spec', 'is_prism', 'has_gratings']
 const ENC_LABEL = { m2: 'M2' }
@@ -44,7 +53,15 @@ const COMPARE = [
 const FEW_FILTERS = 4
 // Nombre legible de cada archivo de vectores en el aviso de descarga.
 const DL_LABEL = { gallery_encoder: 'vectors for this filter set', gallery_shared: 'image vectors for this filter set (PRISM galaxies)', m2: 'M2 vectors', m2_shared: 'M2 image vectors (shared space)', m2_spec: 'M2 spectrum vectors', m2_shared_prism: 'M2 image vectors (PRISM galaxies)' }
-const EMPTY = { zmin: '', zmax: '', mmin: '', mmax: '', smin: '', smax: '', field: '', morph: '', hasSpec: false }
+// Orden de "Browse the catalog" (usuario, 2026-11-20). `col` null: el orden del catálogo.
+const SORTS = [
+  { v: 'catalog', label: 'Catalog order', col: null },
+  { v: 'z-asc', label: 'Redshift, low to high', col: 'redshift', dir: 1 },
+  { v: 'z-desc', label: 'Redshift, high to low', col: 'redshift', dir: -1 },
+  { v: 'm-asc', label: 'Log M★, low to high', col: 'log_mstar', dir: 1 },
+  { v: 'm-desc', label: 'Log M★, high to low', col: 'log_mstar', dir: -1 },
+]
+const EMPTY = { zmin: '', zmax: '', mmin: '', mmax: '', smin: '', smax: '', avmin: '', avmax: '', field: '', morph: '', hasSpec: false }
 const fmt = (v) => (v == null || !Number.isFinite(v) ? '—' : Number(v).toFixed(2))
 
 // La "tira de bandas": los 8 filtros NIRCam por separado (F090W→F444W), en grises. `big` agrega el
@@ -195,6 +212,7 @@ function QueryMini({ Q, bandsAll, mask, spectrum }) {
         <div><dt>Redshift</dt><dd>{fmt(Q.z)}</dd></div>
         <div><dt>Log M★</dt><dd>{fmt(Q.m)}</dd></div>
         <div><dt>Log SFR</dt><dd>{fmt(Q.sfr)}</dd></div>
+        <div><dt>Dust A<sub>V</sub></dt><dd>{fmt(Q.av)}</dd></div>
         <div><dt>Field</dt><dd>{Q.field}</dd></div>
       </dl>
       {(Q.morph || Q.prism || Q.gratings) && (
@@ -210,23 +228,62 @@ function QueryMini({ Q, bandsAll, mask, spectrum }) {
   )
 }
 
-// Botón (!) que abre una explicación al apretarlo; se cierra con otro clic, Escape o un clic fuera.
+// Botón (!) que abre una explicación al apretarlo; se cierra con otro clic, Escape, un clic fuera o
+// al hacer scroll. La explicación es `position:fixed` bajo el botón y dentro de la pantalla: dentro
+// de la columna izquierda (que tiene scroll propio) un tip absoluto quedaba recortado.
+const TIP_W = 340
 function InfoTip({ label, children }) {
-  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState(null)   // null: cerrado
   const ref = useRef(null)
   useEffect(() => {
-    if (!open) return
-    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    if (!pos) return
+    const close = () => setPos(null)
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) close() }
+    const onKey = (e) => { if (e.key === 'Escape') close() }
     document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [open])
+    window.addEventListener('scroll', close, true); window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close)
+    }
+  }, [pos])
+  const toggle = (e) => {
+    if (pos) { setPos(null); return }
+    const r = e.currentTarget.getBoundingClientRect()
+    const width = Math.min(TIP_W, window.innerWidth - 24)
+    const left = Math.min(Math.max(12, r.left + r.width / 2 - width / 2), window.innerWidth - width - 12)
+    setPos({ top: r.bottom + 10, left, width })
+  }
   return (
     <span className="infotip" ref={ref}>
-      <button className={`info-btn ${open ? 'open' : ''}`} aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>!</button>
-      {open && <div className="tip" role="dialog" aria-label={label}>{children}</div>}
+      <button className={`info-btn ${pos ? 'open' : ''}`} aria-label={label} aria-expanded={!!pos} onClick={toggle}>!</button>
+      {pos && <div className="tip" role="dialog" aria-label={label} style={pos}>{children}</div>}
     </span>
   )
+}
+
+// Filas de `values` (Float32Array) ordenadas por valor (`dir` 1 ascendente, −1 descendente), con los
+// no finitos al final. Cada fila se empaqueta en un BigUint64 = (clave ordenable del float32 << 32) |
+// fila y se usa el sort numérico nativo: un comparador en JS tardaba ~1.5 s con 443 mil filas.
+// Clave ordenable: los bits del float32 con el signo invertido (positivos) o todos invertidos
+// (negativos) ordenan como enteros sin signo igual que los floats; descendente = clave invertida.
+function sortedRows(values, dir) {
+  const bits = new Uint32Array(values.buffer, values.byteOffset, values.length)
+  const keys = new BigUint64Array(values.length)
+  let n = 0
+  const tail = []
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isFinite(values[i])) { tail.push(i); continue }
+    const b = bits[i]
+    let k = (b & 0x80000000) ? (~b >>> 0) : ((b | 0x80000000) >>> 0)
+    if (dir < 0) k = (~k) >>> 0
+    keys[n++] = (BigInt(k) << 32n) | BigInt(i)
+  }
+  const sorted = keys.subarray(0, n).sort()
+  const out = new Int32Array(values.length)
+  for (let j = 0; j < n; j++) out[j] = Number(sorted[j] & 0xffffffffn)
+  out.set(tail, n)
+  return out
 }
 
 // Composite RGB (grilla + arriba del detalle). Con fallback si aún no está renderizada.
@@ -267,6 +324,7 @@ export default function App() {
   // Qué muestran las tarjetas (images | spectra): una elección para las listas del catálogo (Browse
   // y por coordenadas) y otra para los vecinos, cada una con su valor según la dirección de búsqueda.
   const [listShow, setListShow] = useState('images')
+  const [sortBy, setSortBy] = useState('catalog')
   const [resultsShow, setResultsShow] = useState('images')
   // El panel de la galaxia elegida quedó arriba, fuera de pantalla: se muestra en compacto a la izquierda.
   const queryRef = useRef(null)
@@ -362,7 +420,7 @@ export default function App() {
   // Máscara booleana de TODOS los filtros sobre el pool (o null si no hay ninguno).
   const buildMask = useCallback(() => {
     if (!cols) return null
-    const nums = [['redshift', flt.zmin, flt.zmax], ['log_mstar', flt.mmin, flt.mmax], ['log_sfr', flt.smin, flt.smax]]
+    const nums = RANGES.map((r) => [r.col, flt[r.lo], flt[r.hi]])
     const anyNum = nums.some(([, lo, hi]) => lo !== '' || hi !== '')
     const active = anyNum || flt.field || flt.morph || flt.hasSpec
     if (!active) return null
@@ -403,14 +461,22 @@ export default function App() {
   // Grilla para EXPLORAR sin haber elegido query: pagina el catálogo COMPLETO (o el subconjunto que
   // pasa los filtros), en orden — no solo una muestra aleatoria, para poder recorrerlo entero.
   // Sin filtro activo, `filteredIdx` es null (evita construir un array de 405k en cada render).
+  // Orden elegido: el catálogo completo ordenado por esa columna, una vez por orden; los filtros solo
+  // recorren ese orden. Las filas sin valor (masa ausente en 1,704 galaxias) van al final, en el
+  // orden del catálogo; los empates, también en el orden del catálogo.
+  const sortOrder = useMemo(() => {
+    const sort = SORTS.find((s) => s.v === sortBy)
+    return cols && sort.col ? sortedRows(cols[sort.col].data, sort.dir) : null
+  }, [cols, sortBy])
   const filteredIdx = useMemo(() => {
     if (!cols) return null
     const mask = listMask()
-    if (!mask) return null
+    if (!mask && !sortOrder) return null
     const N = cols.redshift.data.length, out = []
-    for (let i = 0; i < N; i++) if (mask[i]) out.push(i)
+    if (sortOrder) { for (const i of sortOrder) if (!mask || mask[i]) out.push(i) }
+    else for (let i = 0; i < N; i++) if (mask[i]) out.push(i)
     return out
-  }, [cols, listMask])
+  }, [cols, listMask, sortOrder])
   const totalCount = filteredIdx ? filteredIdx.length : (cols ? cols.redshift.data.length : 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   useEffect(() => { setPage(0) }, [filteredIdx])
@@ -532,10 +598,13 @@ export default function App() {
     setQuery(null)
     setCoordQuery({ ra: r0, dec: d0 })
   }
-  const nActive = ['zmin', 'zmax', 'mmin', 'mmax', 'smin', 'smax'].filter((k) => flt[k] !== '').length + (flt.field ? 1 : 0) + (flt.morph ? 1 : 0) + (flt.hasSpec ? 1 : 0)
+  // Galaxias con clase morfológica (todas en EGS; 16,667 en el bundle v1.0.0): se cuenta de la
+  // columna en vez de escribirlo (antes la nota decía 17,026, de un bundle anterior).
+  const nMorph = useMemo(() => { if (!cols) return 0; let n = 0; for (const v of cols.morphology_name.data) n += v ? 1 : 0; return n }, [cols])
+  const nActive = RANGES.flatMap((r) => [r.lo, r.hi]).filter((k) => flt[k] !== '').length + (flt.field ? 1 : 0) + (flt.morph ? 1 : 0) + (flt.hasSpec ? 1 : 0)
 
   const row = (r) => ({
-    oid: oids[r], z: cols.redshift.data[r], m: cols.log_mstar.data[r], sfr: cols.log_sfr.data[r],
+    oid: oids[r], z: cols.redshift.data[r], m: cols.log_mstar.data[r], sfr: cols.log_sfr.data[r], av: cols.Av.data[r],
     field: catVal('field', r), morph: catVal('morphology_name', r),
     spec: !!cols.has_spec.data[r], prism: !!cols.is_prism.data[r], gratings: !!cols.has_gratings.data[r],
     ra: cols.ra.data[r], dec: cols.dec.data[r],
@@ -544,11 +613,17 @@ export default function App() {
 
   const specTarget = results?.target === 'spectrum'
   const jointTarget = results?.target === 'joint'
-  const RANGE = (a, b, lbl) => (
-    <div className="frow"><span>{lbl}</span>
-      <input value={flt[a]} placeholder="Min" onChange={(e) => set(a, e.target.value)} />
-      <input value={flt[b]} placeholder="Max" onChange={(e) => set(b, e.target.value)} /></div>
-  )
+  // Una casilla se marca si lo escrito no es un número (el filtro dejaría la lista vacía sin avisar).
+  // Sin límites de los datos: un valor fuera del rango filtra igual (usuario, 2026-11-20).
+  const RANGE = ({ col, lo, hi, label }) => {
+    const bad = (v) => v !== '' && !Number.isFinite(Number(v))
+    const box = (k, word) => (
+      <input value={flt[k]} placeholder={word} inputMode="decimal" className={bad(flt[k]) ? 'bad' : ''}
+             aria-invalid={bad(flt[k])} title={bad(flt[k]) ? 'Enter a number' : undefined}
+             onChange={(e) => set(k, e.target.value)} />
+    )
+    return <div className="frow" key={col}><span>{label}</span>{box(lo, 'Min')}{box(hi, 'Max')}</div>
+  }
   // Tarjeta reusable (grilla de exploración, resultados de similitud y resultados por coordenada).
   // `sim`/`arcsec` null cuando no aplica. `rank` viene del ranking COMPLETO (sin filtrar) respecto
   // a lo que sea que se esté ordenando (similitud o cercanía angular) — una propiedad de la galaxia,
@@ -648,24 +723,34 @@ export default function App() {
           <div className="side">
           {Q && queryOut && <QueryMini Q={Q} bandsAll={man.bands_all} mask={cols.bands_mask.data[query]} spectrum={spectrum} />}
           <aside className="filters">
-            <div className="fhead">Filters {nActive > 0 && <span className="badge">{nActive}</span>}
-              {nActive > 0 && <button className="clear" onClick={() => setFlt(EMPTY)}>Clear</button>}</div>
-            {RANGE('zmin', 'zmax', 'Redshift')}
-            {RANGE('mmin', 'mmax', 'Log M★')}
-            {RANGE('smin', 'smax', 'Log SFR')}
+            <div className="fhead">
+              <svg className="fhead-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 3.5h13l-5 6v4.5l-3 1.5v-6z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round" /></svg>
+              <span className="fhead-title">Filters</span>
+              {nActive > 0 && <span className="badge">{nActive}</span>}
+              {nActive > 0 && <button className="clear" onClick={() => setFlt(EMPTY)}>Clear</button>}
+            </div>
+            <div className="fsub">Narrow the catalog and the neighbours.</div>
+            <div className="fgroup">Physical properties</div>
+            {RANGES.map(RANGE)}
+            <div className="fgroup">Catalog</div>
             <div className="frow"><span>Field</span>
               <select value={flt.field} onChange={(e) => set('field', e.target.value)}>
                 <option value="">All</option>
                 {cols?.field.legend.map((f) => <option key={f} value={f}>{f}</option>)}
               </select></div>
-            <div className="frow"><span>Morphology</span>
+            <div className="frow"><span className="flabel-tip">Morphology
+              <InfoTip label="About morphology">
+                <p>Classes from <a href="https://doi.org/10.1051/0004-6361/202346800" target="_blank" rel="noreferrer">Huertas-Company et al. (2024), A&amp;A 685, A48</a>: a convolutional network that classifies CEERS galaxies into spheroid, disk, irregular and bulge+disk. We use the F200W class.</p>
+                <p>Only in EGS (the CEERS field): {nMorph.toLocaleString('en')} galaxies, each matched to its mutual nearest catalogue source within 0.1″.</p>
+                <p>These classes are the output of another model, not visual classifications.</p>
+              </InfoTip></span>
               <select value={flt.morph} onChange={(e) => set('morph', e.target.value)}>
                 <option value="">All</option>
                 {cols?.morphology_name.legend.map((m) => <option key={m} value={m}>{m}</option>)}
               </select></div>
             <label className="fcheck"><input type="checkbox" checked={flt.hasSpec}
               onChange={(e) => set('hasSpec', e.target.checked)} /> Has spectrum</label>
-            {flt.morph && <div className="fnote">Morphology only in EGS (17,026 gal.)</div>}
+            {flt.morph && <div className="fnote">Morphology only in EGS ({nMorph.toLocaleString('en')} galaxies)</div>}
           </aside>
           </div>
 
@@ -698,6 +783,7 @@ export default function App() {
                   <div><dt>Redshift</dt><dd>{fmt(Q.z)}</dd></div>
                   <div><dt>Log M★</dt><dd>{fmt(Q.m)}</dd></div>
                   <div><dt>Log SFR</dt><dd>{fmt(Q.sfr)}</dd></div>
+        <div><dt>Dust A<sub>V</sub></dt><dd>{fmt(Q.av)}</dd></div>
                   <div><dt>Field</dt><dd>{Q.field}</dd></div>                </dl>
                 <div className={`detail ${Q.spec ? 'split' : ''}`}>
                   <div className="detail-left">
@@ -774,10 +860,23 @@ export default function App() {
                 <ListHead title="Browse the catalog"
                           pager={<Pager page={page} setPage={setPage} totalPages={totalPages} anchor={browseGridRef}
                                         rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />}>
-                  Click a galaxy to see its nearest neighbours, or search by RA/Dec ·{' '}
-                  <button className="linkish" onClick={() => setPage(Math.floor(Math.random() * totalPages))}>Shuffle</button>
+                  Click a galaxy to see its nearest neighbours, or search by RA/Dec.
                 </ListHead>
-                <ShowToggle show={listShow} setShow={setListShow} />
+                <div className="list-tools">
+                  <ShowToggle show={listShow} setShow={setListShow} />
+                  <label className="sort-ctl"><span>Sort</span>
+                    <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                      {SORTS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+                    </select>
+                  </label>
+                  {/* Shuffle como botón con ícono (antes un enlace pequeño en la línea de contexto;
+                      usuario, 2026-11-20: "debería verse más claro"). */}
+                  <button className="tool-btn" onClick={() => setPage(Math.floor(Math.random() * totalPages))}
+                          title="Jump to a random page of this list">
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h2.5c1.6 0 2.6.8 3.5 2.2l1 1.6c.9 1.4 1.9 2.2 3.5 2.2H14M2 11.5h2.5c1.2 0 2-.4 2.7-1.2M9.3 5.7c.7-.8 1.5-1.2 2.7-1.2H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    Shuffle
+                  </button>
+                </div>
                 {listShow === 'spectra' && <div className="list-note">Showing only galaxies with a NIRSpec PRISM spectrum, the spectra the model was trained on.</div>}
                 <div ref={browseGridRef} className={`grid ${listShow}`}>{browse.map((r) => Card(r, null, null, null, listShow === 'spectra'))}</div>
                 <Pager page={page} setPage={setPage} totalPages={totalPages} bottom anchor={browseGridRef}

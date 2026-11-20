@@ -68,8 +68,7 @@ select:focus, input:focus { outline:none; border-color:var(--accent); box-shadow
 .info-btn { width:24px; height:24px; padding:0; border-radius:50%; display:grid; place-items:center;
   font:700 13px/1 var(--font); color:var(--accent-hi); background:var(--accent-wash); border:1px solid var(--accent-dim); }
 .info-btn:hover, .info-btn.open { background:var(--accent-dim); border-color:var(--accent); color:var(--ink1); }
-.tip { position:absolute; top:calc(100% + 10px); left:50%; transform:translateX(-50%); z-index:25;
-  width:340px; padding:14px 16px; border-radius:12px; background:var(--s3); border:1px solid var(--accent-dim);
+.tip { position:fixed; z-index:40; padding:14px 16px; border-radius:12px; background:var(--s3); border:1px solid var(--accent-dim);
   box-shadow:0 18px 40px -12px rgba(0,0,0,.85); color:var(--ink2); font:400 14px/1.45 var(--font);
   display:flex; flex-direction:column; gap:8px; }
 .tip p { margin:0; } .tip b { color:var(--ink1); }
@@ -112,15 +111,25 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .query-mini .strip-grid { grid-template-columns:repeat(4,1fr); gap:6px 5px; }
 .query-mini .strip-cell span { font-size:10.5px; }
 .qm-spec { background:var(--s2); border-radius:8px; overflow:hidden; }
-.fhead { display:flex; align-items:center; gap:8px; font:700 14px/1 var(--font);
-  text-transform:uppercase; letter-spacing:.08em; color:var(--ink2); margin-bottom:2px; }
+/* Encabezado de filtros (2026-11-20, usuario: "se ve plana"): ícono, título, una línea de qué hace
+   y dos grupos con su nombre. */
+.fhead { display:flex; align-items:center; gap:9px; color:var(--ink1); }
+.fhead-icon { color:var(--accent-hi); flex:0 0 auto; }
+.fhead-title { font:650 20px/1 var(--font); letter-spacing:-.2px; }
+.fsub { color:var(--ink3); font-size:13.5px; margin-top:-4px; padding-bottom:12px; border-bottom:1px solid var(--border); }
+.fgroup { font:700 11.5px/1 var(--font); text-transform:uppercase; letter-spacing:.09em; color:var(--accent-hi);
+  margin-top:4px; }
+.flabel-tip { display:inline-flex; align-items:center; gap:6px; }
+.flabel-tip .info-btn { width:20px; height:20px; font-size:11.5px; }
+.tip a { color:var(--accent-hi); }
 .fhead .badge { background:var(--accent); color:#070b16; border-radius:20px; padding:2px 9px;
   font-size:13px; font-weight:700; }
 .fhead .clear { margin-left:auto; background:none; border:none; color:var(--ink3);
   font-size:14px; padding:2px 4px; }
 .fhead .clear:hover { color:var(--accent-hi); background:none; border:none; }
 .frow { display:flex; align-items:center; gap:9px; }
-.frow > span { width:92px; flex:0 0 auto; color:var(--ink2); font-size:14.5px; }
+.frow > span { width:118px; flex:0 0 auto; color:var(--ink2); font-size:14.5px; }   /* 118: "Morphology" + (!) */
+.frow input.bad { border-color:#e5484d; box-shadow:0 0 0 3px #e5484d33; }
 .frow input { flex:1; min-width:0; width:0; padding:7px 10px; } .frow select { flex:1; min-width:0; }
 .fcheck { display:flex; align-items:center; gap:9px; color:var(--ink2); font-size:16.5px; margin-top:2px; }
 .fcheck input[type=checkbox] { width:18px; height:18px; accent-color:var(--accent); }
@@ -234,6 +243,13 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .card .strip { margin-bottom:6px; }
 /* Modo "Spectra": la miniatura ocupa el mismo cuadrado que la imagen, para que la grilla no cambie. */
 .show-row { display:flex; align-items:center; gap:10px; margin-top:14px; }
+.list-tools { display:flex; align-items:center; gap:12px 28px; flex-wrap:wrap; }
+.list-tools .show-row { margin-top:14px; }
+.sort-ctl { display:flex; align-items:center; gap:10px; margin-top:14px; }
+.sort-ctl > span { color:var(--ink3); font:700 11.5px/1 var(--font); text-transform:uppercase; letter-spacing:.09em; }
+.tool-btn { display:inline-flex; align-items:center; gap:7px; margin-top:14px; padding:7px 14px 7px 11px;
+  background:var(--accent-wash); border:1px solid var(--accent-dim); color:var(--accent-hi); font-weight:600; }
+.tool-btn:hover { background:var(--accent-dim); border-color:var(--accent); color:var(--ink1); }
 .list-note { color:var(--ink3); font-size:14px; margin-top:8px; }
 .show-row > span { color:var(--ink3); font:700 11.5px/1 var(--font); text-transform:uppercase; letter-spacing:.09em; }
 /* En modo "Spectra" la grilla pasa a 3 columnas (2 en pantallas medianas, 1 en celular) y la
