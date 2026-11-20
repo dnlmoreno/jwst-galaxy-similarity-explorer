@@ -17,7 +17,18 @@ del catálogo. Este script deja todo en un formato compacto y directo de cargar 
                                  (5,5 MB en vez de los 227 MB del espacio completo)
     spec_oids.txt                los oids con PRISM (orden de las matrices *_spec)
     spec_row_to_pool.i32         fila-espectro → fila-pool, para pintar la galaxia recuperada
-    manifest.json                dims, columnas + tipos + leyendas, cross_modal, conteos
+    manifest.json                dims, columnas + tipos + leyendas, cross_modal, conteos, galleries
+    cols/filter_set.u8           el conjunto de filtros de cada galaxia: índice en manifest.galleries.sets
+
+Galerías por conjunto de filtros (búsqueda "Same information", bundle galleries/), en --galleries-out
+(se suben aparte, p.ej. a Hugging Face; el manifest guarda su URL base, --galleries-base):
+
+    encoder/<set>.f16|.f32       vectores del encoder de M2 de las galaxias que tienen todos los filtros
+                                 de <set>, codificadas solo con esos filtros (little-endian; f32 donde f16
+                                 cambia los vecinos, lo decide el bundle)
+    encoder/<set>.rows.i32       su fila en el pool (orden de oids)
+    shared/<set>.f16|.f32        las mismas galaxias con PRISM, en el espacio compartido (búsqueda conjunta)
+    shared/<set>.rows.i32        su fila en spec_oids (orden de las matrices *_spec)
 
 f16 y no f32: mide 99.88% de coincidencia en el top-20 (medido) a la mitad de tamaño.
 int8 se descartó (90.75%). Los binarios se sirven con gzip → f16 baja ~8% más en la red.
@@ -31,16 +42,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# Qué se publica: los dos modelos del paper, M1 y M2. Los archivos del bundle ya vienen con el
-# nombre del sitio (lo exporta jwst-multimodal-galaxies, scripts/export_explorer.py): m1 y m2 son
-# los encoders (img→img), m2_shared/m2_spec el espacio compartido de M2 (cross-modal).
+# Qué se publica: M2, el modelo del paper (M1 se publicó hasta el bundle v3.0.0). Los archivos del
+# bundle ya vienen con el nombre del sitio (lo exporta jwst-multimodal-galaxies,
+# scripts/export_explorer.py): m2 es el encoder (img→img), m2_shared/m2_spec el espacio compartido.
 SPACE_MAP = {
-    "m1": "m1",
     "m2": "m2",
     "m2_shared": "m2_shared",
     "m2_spec": "m2_spec",
 }
-ENCODERS = ["m1", "m2"]                                    # espacios img→img seleccionables
+ENCODERS = ["m2"]                                          # espacios img→img seleccionables
 DEFAULT_ENCODER = "m2"
 CROSS_MODAL = {"m2": {"image_space": "m2_shared", "spec_space": "m2_spec"}}  # dim se llena al leer
 
@@ -53,12 +63,60 @@ CAT_COLS = ("field", "morphology_name", "redshift_source")
 BOOL_COLS = ("has_spec", "morphology_amb")
 
 
+def export_galleries(b: Path, out: Path, oids: list, n_prism: int, data: Path, cols_meta: dict) -> dict:
+    """Las galerías del bundle (galleries/) en binario crudo, y la columna filter_set del catálogo."""
+    g = b / "galleries"
+    index = json.loads((g / "index.json").read_text())
+    sets = index["sets"]
+    if len(sets) > 255:
+        raise SystemExit(f"[FATAL] {len(sets)} conjuntos no caben en una columna u8")
+    fs = pd.read_parquet(g / "filter_sets.parquet")
+    if fs["oid"].tolist() != oids:
+        raise SystemExit("[FATAL] galleries/filter_sets.parquet y oids desalineados")
+    position = {e["set"]: i for i, e in enumerate(sets)}
+    unknown = set(fs["filter_set"]) - set(position)
+    if unknown:
+        raise SystemExit(f"[FATAL] galaxias con conjuntos sin galería: {sorted(unknown)[:3]}")
+    fs["filter_set"].map(position).to_numpy(np.uint8).tofile(data / "cols" / "filter_set.u8")
+    cols_meta["filter_set"] = {"type": "u8"}
+    dims, listed = {}, []
+    for e in sets:
+        entry = {"set": e["set"], "bands": e["bands"], "n": e["galaxies"]}
+        for space, limit, key in (("encoder", len(oids), "encoder"), ("shared", n_prism, "shared")):
+            n = e["galaxies"] if space == "encoder" else e["shared_galaxies"]
+            if n == 0:
+                continue
+            X = np.load(g / space / f"{e['set']}.npy")
+            rows = np.load(g / space / f"{e['set']}_rows.npy")
+            if len(X) != n or len(rows) != n or rows.min() < 0 or rows.max() >= limit \
+                    or not (np.diff(rows) > 0).all():
+                raise SystemExit(f"[FATAL] galería {space}/{e['set']}: filas inválidas")
+            if not np.allclose(np.linalg.norm(X.astype(np.float32), axis=1), 1.0, atol=2e-3):
+                raise SystemExit(f"[FATAL] galería {space}/{e['set']} no está L2-normalizada")
+            if dims.setdefault(space, X.shape[1]) != X.shape[1]:
+                raise SystemExit(f"[FATAL] galería {space}/{e['set']}: dimensión {X.shape[1]}")
+            ext = {"float16": "f16", "float32": "f32"}[str(X.dtype)]
+            (out / space).mkdir(parents=True, exist_ok=True)
+            X.astype({"f16": "<f2", "f32": "<f4"}[ext]).tofile(out / space / f"{e['set']}.{ext}")
+            rows.astype("<i4").tofile(out / space / f"{e['set']}.rows.i32")
+            entry[f"{key}_n"], entry[f"{key}_type"] = int(n), ext
+        listed.append(entry)
+    size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
+    print(f"  galleries: {len(listed)} conjuntos, {size / 1e9:.2f} GB → {out}")
+    return {"model": index["model"], "column": "filter_set", "dims": dims, "sets": listed}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bundle", type=Path, required=True,
                     help="carpeta escrita por jwst-multimodal-galaxies/scripts/export_explorer.py")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "public/data")
+    ap.add_argument("--galleries-out", type=Path,
+                    default=Path(__file__).resolve().parents[1] / "public/galleries",
+                    help="dónde escribir las galerías por conjunto de filtros (se suben aparte)")
+    ap.add_argument("--galleries-base", default="galleries",
+                    help="URL base de las galerías en el sitio (relativa, o p.ej. la de Hugging Face)")
     a = ap.parse_args()
     b, out = a.bundle, a.out
     if not (b / "manifest.json").is_file():
@@ -164,13 +222,15 @@ def main() -> None:
             delta.astype(np.uint8).tofile(out / "oids_delta.u8")
             oids_meta = {"encoding": "u8_delta", "file": "oids_delta.u8", "first": int(ints[0])}
             print(f"  oids_delta.u8  {delta.size:,} B (oids.txt {(out / 'oids.txt').stat().st_size:,} B)")
+    galleries = export_galleries(b, a.galleries_out, oids, len(spec_oids), out, cols_meta)
+    galleries["base"] = a.galleries_base.rstrip("/")
     manifest = {
         "version": man["version"], "n_objects": N,
         "encoders": ENCODERS, "default_encoder": DEFAULT_ENCODER,
         "cross_modal": cross_modal, "n_prism": len(spec_oids),
         "spaces": dims, "columns": cols_meta,
         "coverage": man.get("coverage", {}), "bands_all": bands_all,
-        "oids": oids_meta,
+        "oids": oids_meta, "galleries": galleries,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print(f"\n[ok] → {out}")

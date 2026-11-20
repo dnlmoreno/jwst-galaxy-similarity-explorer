@@ -69,7 +69,7 @@ function compare(label, G, nG, d, q, exclude, mask, offset, k) {
   if (!same(a, b)) { failures++; console.error(`MISMATCH ${label}`, a.total, b.total, a.hits.slice(0, 3), b.hits.slice(0, 3)) }
 }
 
-for (const space of ['m2', 'm1', 'm2_spec']) {
+for (const space of ['m2', 'm2_spec']) {
   const d = man.spaces[space]
   const { G, nG } = loadVectors(space, d)
   for (let trial = 0; trial < 4; trial++) {

@@ -1,8 +1,7 @@
 {
-  "version": "v3.0.0",
+  "version": "v1.0.0",
   "n_objects": 442995,
   "encoders": [
-    "m1",
     "m2"
   ],
   "default_encoder": "m2",
@@ -16,7 +15,6 @@
   },
   "n_prism": 10766,
   "spaces": {
-    "m1": 64,
     "m2": 64,
     "m2_shared": 256,
     "m2_spec": 256,
@@ -107,6 +105,9 @@
         "F410M",
         "F444W"
       ]
+    },
+    "filter_set": {
+      "type": "u8"
     }
   },
   "coverage": {
@@ -129,5 +130,2444 @@
     "encoding": "u8_delta",
     "file": "oids_delta.u8",
     "first": 22
+  },
+  "galleries": {
+    "model": "2d29fa7408dc4e4dbe29c15630de4421",
+    "column": "filter_set",
+    "dims": {
+      "encoder": 64,
+      "shared": 256
+    },
+    "sets": [
+      {
+        "set": "10000000",
+        "bands": [
+          "F090W"
+        ],
+        "n": 360970,
+        "encoder_n": 360970,
+        "encoder_type": "f32",
+        "shared_n": 10102,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01000000",
+        "bands": [
+          "F115W"
+        ],
+        "n": 424480,
+        "encoder_n": 424480,
+        "encoder_type": "f32",
+        "shared_n": 10421,
+        "shared_type": "f32"
+      },
+      {
+        "set": "11000000",
+        "bands": [
+          "F090W",
+          "F115W"
+        ],
+        "n": 357115,
+        "encoder_n": 357115,
+        "encoder_type": "f32",
+        "shared_n": 10031,
+        "shared_type": "f32"
+      },
+      {
+        "set": "00100000",
+        "bands": [
+          "F150W"
+        ],
+        "n": 416568,
+        "encoder_n": 416568,
+        "encoder_type": "f32",
+        "shared_n": 10154,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10100000",
+        "bands": [
+          "F090W",
+          "F150W"
+        ],
+        "n": 351181,
+        "encoder_n": 351181,
+        "encoder_type": "f32",
+        "shared_n": 9846,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01100000",
+        "bands": [
+          "F115W",
+          "F150W"
+        ],
+        "n": 413799,
+        "encoder_n": 413799,
+        "encoder_type": "f32",
+        "shared_n": 10124,
+        "shared_type": "f32"
+      },
+      {
+        "set": "11100000",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W"
+        ],
+        "n": 349711,
+        "encoder_n": 349711,
+        "encoder_type": "f16",
+        "shared_n": 9817,
+        "shared_type": "f32"
+      },
+      {
+        "set": "00010000",
+        "bands": [
+          "F200W"
+        ],
+        "n": 380240,
+        "encoder_n": 380240,
+        "encoder_type": "f32",
+        "shared_n": 10019,
+        "shared_type": "f32"
+      },
+      {
+        "set": "11010000",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W"
+        ],
+        "n": 341935,
+        "encoder_n": 341935,
+        "encoder_type": "f16",
+        "shared_n": 9718,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00110000",
+        "bands": [
+          "F150W",
+          "F200W"
+        ],
+        "n": 375315,
+        "encoder_n": 375315,
+        "encoder_type": "f32",
+        "shared_n": 9965,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01110000",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W"
+        ],
+        "n": 373779,
+        "encoder_n": 373779,
+        "encoder_type": "f16",
+        "shared_n": 9936,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110000",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W"
+        ],
+        "n": 341410,
+        "encoder_n": 341410,
+        "encoder_type": "f16",
+        "shared_n": 9712,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10001000",
+        "bands": [
+          "F090W",
+          "F277W"
+        ],
+        "n": 347865,
+        "encoder_n": 347865,
+        "encoder_type": "f32",
+        "shared_n": 9845,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01001000",
+        "bands": [
+          "F115W",
+          "F277W"
+        ],
+        "n": 409846,
+        "encoder_n": 409846,
+        "encoder_type": "f16",
+        "shared_n": 10054,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00101000",
+        "bands": [
+          "F150W",
+          "F277W"
+        ],
+        "n": 408441,
+        "encoder_n": 408441,
+        "encoder_type": "f16",
+        "shared_n": 10039,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10101000",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F277W"
+        ],
+        "n": 345549,
+        "encoder_n": 345549,
+        "encoder_type": "f16",
+        "shared_n": 9768,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101000",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W"
+        ],
+        "n": 406702,
+        "encoder_n": 406702,
+        "encoder_type": "f16",
+        "shared_n": 10010,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11101000",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F277W"
+        ],
+        "n": 344087,
+        "encoder_n": 344087,
+        "encoder_type": "f16",
+        "shared_n": 9739,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01011000",
+        "bands": [
+          "F115W",
+          "F200W",
+          "F277W"
+        ],
+        "n": 371204,
+        "encoder_n": 371204,
+        "encoder_type": "f16",
+        "shared_n": 9889,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00111000",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F277W"
+        ],
+        "n": 372173,
+        "encoder_n": 372173,
+        "encoder_type": "f16",
+        "shared_n": 9912,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01111000",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W"
+        ],
+        "n": 370797,
+        "encoder_n": 370797,
+        "encoder_type": "f16",
+        "shared_n": 9883,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111000",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W"
+        ],
+        "n": 338728,
+        "encoder_n": 338728,
+        "encoder_type": "f16",
+        "shared_n": 9667,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00000100",
+        "bands": [
+          "F356W"
+        ],
+        "n": 407337,
+        "encoder_n": 407337,
+        "encoder_type": "f32",
+        "shared_n": 10520,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10000100",
+        "bands": [
+          "F090W",
+          "F356W"
+        ],
+        "n": 358157,
+        "encoder_n": 358157,
+        "encoder_type": "f32",
+        "shared_n": 10086,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01000100",
+        "bands": [
+          "F115W",
+          "F356W"
+        ],
+        "n": 399453,
+        "encoder_n": 399453,
+        "encoder_type": "f32",
+        "shared_n": 10379,
+        "shared_type": "f32"
+      },
+      {
+        "set": "11000100",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F356W"
+        ],
+        "n": 355742,
+        "encoder_n": 355742,
+        "encoder_type": "f16",
+        "shared_n": 10021,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00100100",
+        "bands": [
+          "F150W",
+          "F356W"
+        ],
+        "n": 393101,
+        "encoder_n": 393101,
+        "encoder_type": "f32",
+        "shared_n": 10115,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01100100",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F356W"
+        ],
+        "n": 390464,
+        "encoder_n": 390464,
+        "encoder_type": "f16",
+        "shared_n": 10085,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11100100",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F356W"
+        ],
+        "n": 348431,
+        "encoder_n": 348431,
+        "encoder_type": "f16",
+        "shared_n": 9807,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00010100",
+        "bands": [
+          "F200W",
+          "F356W"
+        ],
+        "n": 375586,
+        "encoder_n": 375586,
+        "encoder_type": "f32",
+        "shared_n": 9967,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10010100",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F356W"
+        ],
+        "n": 342210,
+        "encoder_n": 342210,
+        "encoder_type": "f16",
+        "shared_n": 9739,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01010100",
+        "bands": [
+          "F115W",
+          "F200W",
+          "F356W"
+        ],
+        "n": 373181,
+        "encoder_n": 373181,
+        "encoder_type": "f16",
+        "shared_n": 9926,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11010100",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W",
+          "F356W"
+        ],
+        "n": 340887,
+        "encoder_n": 340887,
+        "encoder_type": "f16",
+        "shared_n": 9708,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00110100",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F356W"
+        ],
+        "n": 373987,
+        "encoder_n": 373987,
+        "encoder_type": "f32",
+        "shared_n": 9949,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01110100",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W"
+        ],
+        "n": 372464,
+        "encoder_n": 372464,
+        "encoder_type": "f16",
+        "shared_n": 9920,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110100",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W"
+        ],
+        "n": 340372,
+        "encoder_n": 340372,
+        "encoder_type": "f16",
+        "shared_n": 9702,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00001100",
+        "bands": [
+          "F277W",
+          "F356W"
+        ],
+        "n": 391729,
+        "encoder_n": 391729,
+        "encoder_type": "f32",
+        "shared_n": 10158,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01001100",
+        "bands": [
+          "F115W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 385741,
+        "encoder_n": 385741,
+        "encoder_type": "f32",
+        "shared_n": 10029,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00101100",
+        "bands": [
+          "F150W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 385721,
+        "encoder_n": 385721,
+        "encoder_type": "f16",
+        "shared_n": 10014,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10101100",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 344703,
+        "encoder_n": 344703,
+        "encoder_type": "f16",
+        "shared_n": 9764,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101100",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 384100,
+        "encoder_n": 384100,
+        "encoder_type": "f16",
+        "shared_n": 9985,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11101100",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 343293,
+        "encoder_n": 343293,
+        "encoder_type": "f16",
+        "shared_n": 9735,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01011100",
+        "bands": [
+          "F115W",
+          "F200W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 370437,
+        "encoder_n": 370437,
+        "encoder_type": "f16",
+        "shared_n": 9884,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00111100",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 371430,
+        "encoder_n": 371430,
+        "encoder_type": "f16",
+        "shared_n": 9907,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01111100",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 370057,
+        "encoder_n": 370057,
+        "encoder_type": "f16",
+        "shared_n": 9878,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111100",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W"
+        ],
+        "n": 338140,
+        "encoder_n": 338140,
+        "encoder_type": "f16",
+        "shared_n": 9663,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00000010",
+        "bands": [
+          "F410M"
+        ],
+        "n": 349009,
+        "encoder_n": 349009,
+        "encoder_type": "f32",
+        "shared_n": 9915,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10000010",
+        "bands": [
+          "F090W",
+          "F410M"
+        ],
+        "n": 336849,
+        "encoder_n": 336849,
+        "encoder_type": "f32",
+        "shared_n": 9788,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01000010",
+        "bands": [
+          "F115W",
+          "F410M"
+        ],
+        "n": 342810,
+        "encoder_n": 342810,
+        "encoder_type": "f32",
+        "shared_n": 9815,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11000010",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F410M"
+        ],
+        "n": 334067,
+        "encoder_n": 334067,
+        "encoder_type": "f16",
+        "shared_n": 9728,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01100010",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F410M"
+        ],
+        "n": 341345,
+        "encoder_n": 341345,
+        "encoder_type": "f16",
+        "shared_n": 9771,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11100010",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F410M"
+        ],
+        "n": 332789,
+        "encoder_n": 332789,
+        "encoder_type": "f16",
+        "shared_n": 9686,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00010010",
+        "bands": [
+          "F200W",
+          "F410M"
+        ],
+        "n": 336429,
+        "encoder_n": 336429,
+        "encoder_type": "f32",
+        "shared_n": 9719,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10010010",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F410M"
+        ],
+        "n": 333420,
+        "encoder_n": 333420,
+        "encoder_type": "f16",
+        "shared_n": 9669,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11010010",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W",
+          "F410M"
+        ],
+        "n": 331680,
+        "encoder_n": 331680,
+        "encoder_type": "f16",
+        "shared_n": 9642,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01110010",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F410M"
+        ],
+        "n": 334126,
+        "encoder_n": 334126,
+        "encoder_type": "f16",
+        "shared_n": 9685,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110010",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F410M"
+        ],
+        "n": 331346,
+        "encoder_n": 331346,
+        "encoder_type": "f16",
+        "shared_n": 9636,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101010",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W",
+          "F410M"
+        ],
+        "n": 340866,
+        "encoder_n": 340866,
+        "encoder_type": "f16",
+        "shared_n": 9762,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111010",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F410M"
+        ],
+        "n": 330981,
+        "encoder_n": 330981,
+        "encoder_type": "f16",
+        "shared_n": 9630,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11000110",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 333658,
+        "encoder_n": 333658,
+        "encoder_type": "f16",
+        "shared_n": 9724,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11100110",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 332390,
+        "encoder_n": 332390,
+        "encoder_type": "f16",
+        "shared_n": 9682,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01110110",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 333795,
+        "encoder_n": 333795,
+        "encoder_type": "f16",
+        "shared_n": 9680,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110110",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 331030,
+        "encoder_n": 331030,
+        "encoder_type": "f16",
+        "shared_n": 9632,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00001110",
+        "bands": [
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 347099,
+        "encoder_n": 347099,
+        "encoder_type": "f32",
+        "shared_n": 9903,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01001110",
+        "bands": [
+          "F115W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 342095,
+        "encoder_n": 342095,
+        "encoder_type": "f16",
+        "shared_n": 9805,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00101110",
+        "bands": [
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 341809,
+        "encoder_n": 341809,
+        "encoder_type": "f16",
+        "shared_n": 9784,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10101110",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 333348,
+        "encoder_n": 333348,
+        "encoder_type": "f16",
+        "shared_n": 9702,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101110",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 340656,
+        "encoder_n": 340656,
+        "encoder_type": "f16",
+        "shared_n": 9761,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11101110",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 332218,
+        "encoder_n": 332218,
+        "encoder_type": "f16",
+        "shared_n": 9679,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00011110",
+        "bands": [
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 335175,
+        "encoder_n": 335175,
+        "encoder_type": "f16",
+        "shared_n": 9709,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10111110",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 331935,
+        "encoder_n": 331935,
+        "encoder_type": "f16",
+        "shared_n": 9652,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01111110",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 333630,
+        "encoder_n": 333630,
+        "encoder_type": "f16",
+        "shared_n": 9677,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111110",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M"
+        ],
+        "n": 330869,
+        "encoder_n": 330869,
+        "encoder_type": "f16",
+        "shared_n": 9629,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00000001",
+        "bands": [
+          "F444W"
+        ],
+        "n": 430445,
+        "encoder_n": 430445,
+        "encoder_type": "f32",
+        "shared_n": 10605,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10000001",
+        "bands": [
+          "F090W",
+          "F444W"
+        ],
+        "n": 358180,
+        "encoder_n": 358180,
+        "encoder_type": "f32",
+        "shared_n": 10038,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01000001",
+        "bands": [
+          "F115W",
+          "F444W"
+        ],
+        "n": 415446,
+        "encoder_n": 415446,
+        "encoder_type": "f16",
+        "shared_n": 10288,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11000001",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F444W"
+        ],
+        "n": 355110,
+        "encoder_n": 355110,
+        "encoder_type": "f16",
+        "shared_n": 9979,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00100001",
+        "bands": [
+          "F150W",
+          "F444W"
+        ],
+        "n": 408988,
+        "encoder_n": 408988,
+        "encoder_type": "f32",
+        "shared_n": 10098,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01100001",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F444W"
+        ],
+        "n": 408125,
+        "encoder_n": 408125,
+        "encoder_type": "f16",
+        "shared_n": 10080,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11100001",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F444W"
+        ],
+        "n": 348169,
+        "encoder_n": 348169,
+        "encoder_type": "f16",
+        "shared_n": 9779,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00010001",
+        "bands": [
+          "F200W",
+          "F444W"
+        ],
+        "n": 376255,
+        "encoder_n": 376255,
+        "encoder_type": "f16",
+        "shared_n": 9965,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10010001",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F444W"
+        ],
+        "n": 342341,
+        "encoder_n": 342341,
+        "encoder_type": "f16",
+        "shared_n": 9705,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01010001",
+        "bands": [
+          "F115W",
+          "F200W",
+          "F444W"
+        ],
+        "n": 372190,
+        "encoder_n": 372190,
+        "encoder_type": "f16",
+        "shared_n": 9902,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11010001",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W",
+          "F444W"
+        ],
+        "n": 340477,
+        "encoder_n": 340477,
+        "encoder_type": "f16",
+        "shared_n": 9680,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00110001",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F444W"
+        ],
+        "n": 372217,
+        "encoder_n": 372217,
+        "encoder_type": "f16",
+        "shared_n": 9913,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01110001",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F444W"
+        ],
+        "n": 371642,
+        "encoder_n": 371642,
+        "encoder_type": "f16",
+        "shared_n": 9896,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110001",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F444W"
+        ],
+        "n": 339961,
+        "encoder_n": 339961,
+        "encoder_type": "f16",
+        "shared_n": 9674,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00001001",
+        "bands": [
+          "F277W",
+          "F444W"
+        ],
+        "n": 408084,
+        "encoder_n": 408084,
+        "encoder_type": "f32",
+        "shared_n": 10131,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10001001",
+        "bands": [
+          "F090W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 346147,
+        "encoder_n": 346147,
+        "encoder_type": "f16",
+        "shared_n": 9808,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01001001",
+        "bands": [
+          "F115W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 403376,
+        "encoder_n": 403376,
+        "encoder_type": "f16",
+        "shared_n": 10024,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11001001",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 344487,
+        "encoder_n": 344487,
+        "encoder_type": "f16",
+        "shared_n": 9756,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00101001",
+        "bands": [
+          "F150W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 402607,
+        "encoder_n": 402607,
+        "encoder_type": "f16",
+        "shared_n": 9998,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10101001",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 343832,
+        "encoder_n": 343832,
+        "encoder_type": "f16",
+        "shared_n": 9731,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101001",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 401757,
+        "encoder_n": 401757,
+        "encoder_type": "f16",
+        "shared_n": 9981,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11101001",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 343101,
+        "encoder_n": 343101,
+        "encoder_type": "f16",
+        "shared_n": 9714,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00111001",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 369774,
+        "encoder_n": 369774,
+        "encoder_type": "f16",
+        "shared_n": 9874,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10111001",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 338279,
+        "encoder_n": 338279,
+        "encoder_type": "f16",
+        "shared_n": 9659,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01111001",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 369204,
+        "encoder_n": 369204,
+        "encoder_type": "f16",
+        "shared_n": 9857,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111001",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F444W"
+        ],
+        "n": 337761,
+        "encoder_n": 337761,
+        "encoder_type": "f16",
+        "shared_n": 9642,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00000101",
+        "bands": [
+          "F356W",
+          "F444W"
+        ],
+        "n": 397222,
+        "encoder_n": 397222,
+        "encoder_type": "f32",
+        "shared_n": 10367,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10000101",
+        "bands": [
+          "F090W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 355676,
+        "encoder_n": 355676,
+        "encoder_type": "f32",
+        "shared_n": 10025,
+        "shared_type": "f32"
+      },
+      {
+        "set": "01000101",
+        "bands": [
+          "F115W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 392416,
+        "encoder_n": 392416,
+        "encoder_type": "f32",
+        "shared_n": 10253,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11000101",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 353982,
+        "encoder_n": 353982,
+        "encoder_type": "f16",
+        "shared_n": 9972,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00100101",
+        "bands": [
+          "F150W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 386009,
+        "encoder_n": 386009,
+        "encoder_type": "f32",
+        "shared_n": 10063,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10100101",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 347810,
+        "encoder_n": 347810,
+        "encoder_type": "f16",
+        "shared_n": 9789,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01100101",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 385191,
+        "encoder_n": 385191,
+        "encoder_type": "f16",
+        "shared_n": 10045,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11100101",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 347108,
+        "encoder_n": 347108,
+        "encoder_type": "f16",
+        "shared_n": 9772,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00010101",
+        "bands": [
+          "F200W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 371883,
+        "encoder_n": 371883,
+        "encoder_type": "f32",
+        "shared_n": 9917,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10010101",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 340243,
+        "encoder_n": 340243,
+        "encoder_type": "f16",
+        "shared_n": 9692,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01010101",
+        "bands": [
+          "F115W",
+          "F200W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 371078,
+        "encoder_n": 371078,
+        "encoder_type": "f16",
+        "shared_n": 9889,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11010101",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 339630,
+        "encoder_n": 339630,
+        "encoder_type": "f16",
+        "shared_n": 9673,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01110101",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 370544,
+        "encoder_n": 370544,
+        "encoder_type": "f16",
+        "shared_n": 9883,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110101",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 339120,
+        "encoder_n": 339120,
+        "encoder_type": "f16",
+        "shared_n": 9667,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00001101",
+        "bands": [
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 385588,
+        "encoder_n": 385588,
+        "encoder_type": "f32",
+        "shared_n": 10108,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10001101",
+        "bands": [
+          "F090W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 345349,
+        "encoder_n": 345349,
+        "encoder_type": "f16",
+        "shared_n": 9807,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01001101",
+        "bands": [
+          "F115W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 380930,
+        "encoder_n": 380930,
+        "encoder_type": "f16",
+        "shared_n": 10002,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11001101",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 343722,
+        "encoder_n": 343722,
+        "encoder_type": "f16",
+        "shared_n": 9755,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00101101",
+        "bands": [
+          "F150W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 380136,
+        "encoder_n": 380136,
+        "encoder_type": "f16",
+        "shared_n": 9976,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10101101",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 343044,
+        "encoder_n": 343044,
+        "encoder_type": "f16",
+        "shared_n": 9730,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101101",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 379325,
+        "encoder_n": 379325,
+        "encoder_type": "f16",
+        "shared_n": 9959,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11101101",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 342345,
+        "encoder_n": 342345,
+        "encoder_type": "f16",
+        "shared_n": 9713,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00011101",
+        "bands": [
+          "F200W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 369607,
+        "encoder_n": 369607,
+        "encoder_type": "f32",
+        "shared_n": 9889,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10011101",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 338096,
+        "encoder_n": 338096,
+        "encoder_type": "f16",
+        "shared_n": 9666,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01011101",
+        "bands": [
+          "F115W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 368860,
+        "encoder_n": 368860,
+        "encoder_type": "f16",
+        "shared_n": 9861,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00111101",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 369078,
+        "encoder_n": 369078,
+        "encoder_type": "f16",
+        "shared_n": 9872,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10111101",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 337723,
+        "encoder_n": 337723,
+        "encoder_type": "f16",
+        "shared_n": 9658,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01111101",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 368510,
+        "encoder_n": 368510,
+        "encoder_type": "f16",
+        "shared_n": 9855,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111101",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F444W"
+        ],
+        "n": 337206,
+        "encoder_n": 337206,
+        "encoder_type": "f16",
+        "shared_n": 9641,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00000011",
+        "bands": [
+          "F410M",
+          "F444W"
+        ],
+        "n": 345637,
+        "encoder_n": 345637,
+        "encoder_type": "f32",
+        "shared_n": 9864,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10000011",
+        "bands": [
+          "F090W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 335039,
+        "encoder_n": 335039,
+        "encoder_type": "f16",
+        "shared_n": 9752,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01000011",
+        "bands": [
+          "F115W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 341011,
+        "encoder_n": 341011,
+        "encoder_type": "f16",
+        "shared_n": 9787,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11000011",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333007,
+        "encoder_n": 333007,
+        "encoder_type": "f16",
+        "shared_n": 9704,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01100011",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 339557,
+        "encoder_n": 339557,
+        "encoder_type": "f16",
+        "shared_n": 9744,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11100011",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 331735,
+        "encoder_n": 331735,
+        "encoder_type": "f16",
+        "shared_n": 9662,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00010011",
+        "bands": [
+          "F200W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 334655,
+        "encoder_n": 334655,
+        "encoder_type": "f16",
+        "shared_n": 9682,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10010011",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 331669,
+        "encoder_n": 331669,
+        "encoder_type": "f16",
+        "shared_n": 9633,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11010011",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330647,
+        "encoder_n": 330647,
+        "encoder_type": "f16",
+        "shared_n": 9618,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00110011",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333463,
+        "encoder_n": 333463,
+        "encoder_type": "f16",
+        "shared_n": 9671,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10110011",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F200W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330674,
+        "encoder_n": 330674,
+        "encoder_type": "f16",
+        "shared_n": 9623,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01110011",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333085,
+        "encoder_n": 333085,
+        "encoder_type": "f16",
+        "shared_n": 9660,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110011",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330314,
+        "encoder_n": 330314,
+        "encoder_type": "f16",
+        "shared_n": 9612,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00001011",
+        "bands": [
+          "F277W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 344450,
+        "encoder_n": 344450,
+        "encoder_type": "f32",
+        "shared_n": 9856,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11001011",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F277W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 332740,
+        "encoder_n": 332740,
+        "encoder_type": "f16",
+        "shared_n": 9701,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101011",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 339232,
+        "encoder_n": 339232,
+        "encoder_type": "f16",
+        "shared_n": 9738,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11101011",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F277W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 331477,
+        "encoder_n": 331477,
+        "encoder_type": "f16",
+        "shared_n": 9659,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111011",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330062,
+        "encoder_n": 330062,
+        "encoder_type": "f16",
+        "shared_n": 9609,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00000111",
+        "bands": [
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 344430,
+        "encoder_n": 344430,
+        "encoder_type": "f32",
+        "shared_n": 9856,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10000111",
+        "bands": [
+          "F090W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 334044,
+        "encoder_n": 334044,
+        "encoder_type": "f32",
+        "shared_n": 9747,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01000111",
+        "bands": [
+          "F115W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 340640,
+        "encoder_n": 340640,
+        "encoder_type": "f16",
+        "shared_n": 9781,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11000111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 332700,
+        "encoder_n": 332700,
+        "encoder_type": "f16",
+        "shared_n": 9701,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01100111",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 339192,
+        "encoder_n": 339192,
+        "encoder_type": "f16",
+        "shared_n": 9738,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11100111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 331433,
+        "encoder_n": 331433,
+        "encoder_type": "f16",
+        "shared_n": 9659,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00010111",
+        "bands": [
+          "F200W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333680,
+        "encoder_n": 333680,
+        "encoder_type": "f16",
+        "shared_n": 9676,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10010111",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330814,
+        "encoder_n": 330814,
+        "encoder_type": "f16",
+        "shared_n": 9628,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11010111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330414,
+        "encoder_n": 330414,
+        "encoder_type": "f16",
+        "shared_n": 9615,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01110111",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 332841,
+        "encoder_n": 332841,
+        "encoder_type": "f16",
+        "shared_n": 9656,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11110111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330083,
+        "encoder_n": 330083,
+        "encoder_type": "f16",
+        "shared_n": 9609,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00001111",
+        "bands": [
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 344243,
+        "encoder_n": 344243,
+        "encoder_type": "f32",
+        "shared_n": 9856,
+        "shared_type": "f32"
+      },
+      {
+        "set": "10001111",
+        "bands": [
+          "F090W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333904,
+        "encoder_n": 333904,
+        "encoder_type": "f16",
+        "shared_n": 9747,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01001111",
+        "bands": [
+          "F115W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 340469,
+        "encoder_n": 340469,
+        "encoder_type": "f16",
+        "shared_n": 9781,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11001111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 332566,
+        "encoder_n": 332566,
+        "encoder_type": "f16",
+        "shared_n": 9701,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00101111",
+        "bands": [
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 339475,
+        "encoder_n": 339475,
+        "encoder_type": "f16",
+        "shared_n": 9749,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10101111",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 331725,
+        "encoder_n": 331725,
+        "encoder_type": "f16",
+        "shared_n": 9670,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01101111",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 339033,
+        "encoder_n": 339033,
+        "encoder_type": "f16",
+        "shared_n": 9738,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11101111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 331305,
+        "encoder_n": 331305,
+        "encoder_type": "f16",
+        "shared_n": 9659,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00011111",
+        "bands": [
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333549,
+        "encoder_n": 333549,
+        "encoder_type": "f16",
+        "shared_n": 9676,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10011111",
+        "bands": [
+          "F090W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330686,
+        "encoder_n": 330686,
+        "encoder_type": "f16",
+        "shared_n": 9628,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01011111",
+        "bands": [
+          "F115W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333055,
+        "encoder_n": 333055,
+        "encoder_type": "f16",
+        "shared_n": 9662,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11011111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330288,
+        "encoder_n": 330288,
+        "encoder_type": "f16",
+        "shared_n": 9615,
+        "shared_type": "f16"
+      },
+      {
+        "set": "00111111",
+        "bands": [
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 333088,
+        "encoder_n": 333088,
+        "encoder_type": "f16",
+        "shared_n": 9667,
+        "shared_type": "f16"
+      },
+      {
+        "set": "10111111",
+        "bands": [
+          "F090W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 330315,
+        "encoder_n": 330315,
+        "encoder_type": "f16",
+        "shared_n": 9620,
+        "shared_type": "f16"
+      },
+      {
+        "set": "01111111",
+        "bands": [
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 332714,
+        "encoder_n": 332714,
+        "encoder_type": "f16",
+        "shared_n": 9656,
+        "shared_type": "f16"
+      },
+      {
+        "set": "11111111",
+        "bands": [
+          "F090W",
+          "F115W",
+          "F150W",
+          "F200W",
+          "F277W",
+          "F356W",
+          "F410M",
+          "F444W"
+        ],
+        "n": 329958,
+        "encoder_n": 329958,
+        "encoder_type": "f16",
+        "shared_n": 9609,
+        "shared_type": "f16"
+      }
+    ],
+    "base": "galleries"
   }
 }

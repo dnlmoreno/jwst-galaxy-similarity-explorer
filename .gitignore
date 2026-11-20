@@ -5,6 +5,8 @@ public/data/oids.txt
 public/data/oids_delta.u8
 public/data/spec_oids.txt
 public/data/spec_row_to_pool.i32
+# Galerías por conjunto de filtros: se suben aparte (Hugging Face), NO a git.
+public/galleries/
 # Imágenes/espectros pre-renderizados: van a R2, no a git.
 public/assets/
 # node / build

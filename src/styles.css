@@ -14,35 +14,70 @@
 body { margin:0; color:var(--ink1);
   background:radial-gradient(1200px 600px at 70% -10%, #121f3f4d, transparent 60%), var(--bg) fixed; font:18px/1.55 var(--font);
   -webkit-font-smoothing:antialiased; }
-.app { max-width:2400px; margin:0 auto; padding:14px 20px 60px; }
-header { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:10px; }
-h1 { font-size:25px; font-weight:650; margin:0; letter-spacing:-.2px; }
+.app { max-width:2400px; margin:0 auto; padding:0 24px 64px; }
+/* Barra superior fija y translúcida (2026-11-20, "más elegante"): marca, conteo y About en una línea
+   que acompaña el scroll; antes el título grande se iba con la página. */
+.topbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:14px;
+  margin:0 -24px 16px; padding:12px 24px; background:rgba(4,7,15,.78);
+  backdrop-filter:blur(12px) saturate(1.2); -webkit-backdrop-filter:blur(12px) saturate(1.2);
+  border-bottom:1px solid rgba(255,255,255,.06); }
+h1 { font-size:20px; font-weight:650; margin:0; letter-spacing:-.3px; }
 .status { color:var(--ink3); font-size:16px; }
+.status-pill { color:var(--ink3); font-size:13.5px; font-variant-numeric:tabular-nums;
+  border:1px solid var(--border); border-radius:999px; padding:3px 11px; }
 .brand-btn { display:flex; align-items:center; gap:9px; background:none; border:none; padding:0;
   cursor:pointer; color:inherit; }
 .brand-btn:hover { border:none; background:none; }
 .brand-btn:hover .brand-mark { color:var(--accent-hi); }
 .brand-mark { flex:0 0 auto; width:24px; height:24px; color:var(--accent); transition:color .12s; }
-.about-btn { margin-left:auto; font-size:16px; }
+.about-btn { margin-left:auto; }
 
-.bar { display:flex; gap:14px; align-items:center; flex-wrap:wrap;
-  background:var(--s1); border:1px solid var(--border); border-radius:12px; padding:8px 12px; }
-.bar label { display:flex; gap:7px; align-items:center; color:var(--ink3); font-size:15px; }
+/* Controles: dos grupos (cómo se busca | cómo se llega a una galaxia), cada etiqueta pequeña y en
+   versalitas junto a su control; el grupo de la derecha se separa con una línea fina. */
+.bar { display:flex; gap:12px 22px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  background:linear-gradient(180deg, var(--s2), var(--s1)); border:1px solid var(--border);
+  border-radius:14px; padding:10px 14px; box-shadow:0 10px 30px -18px rgba(0,0,0,.8); }
+.bar-group { display:flex; gap:12px 18px; align-items:center; flex-wrap:wrap; }
+.bar-group.locate { padding-left:22px; border-left:1px solid var(--border); }
+.ctl { display:flex; gap:9px; align-items:center; }
+.ctl > span { color:var(--ink3); font:700 11.5px/1 var(--font); text-transform:uppercase; letter-spacing:.09em; }
 select, input[type=text], input:not([type]) { background:var(--s3); color:var(--ink1);
-  border:1px solid var(--border); border-radius:8px; padding:7px 10px; font:inherit; font-size:16px; }
+  border:1px solid var(--border); border-radius:9px; padding:7px 11px; font:inherit; font-size:15px;
+  transition:border-color .12s, box-shadow .12s; }
+select { appearance:none; -webkit-appearance:none; padding-right:32px; cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236f7d96' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 12px center; }
+input::placeholder { color:var(--ink3); opacity:.8; }
+select:hover, input:hover { border-color:#2a3858; }
 select:focus, input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
-.bar .find { width:220px; }
+.bar .find { width:190px; }
+/* Selector segmentado (Compare): las dos opciones a la vista, la activa resaltada. */
+.seg { display:inline-flex; background:var(--s3); border:1px solid var(--border); border-radius:10px; padding:3px; gap:2px; }
+.seg button { border:none; background:none; color:var(--ink2); padding:5px 13px; border-radius:7px; font-size:14.5px; }
+.seg button:hover { background:rgba(255,255,255,.04); color:var(--ink1); border:none; }
+.seg button.on { background:var(--accent-dim); color:var(--accent-hi); font-weight:600;
+  box-shadow:inset 0 0 0 1px #818cf866; }
+.seg.off { opacity:.45; } .seg.off button { cursor:not-allowed; }
+.seg.off button:hover { background:none; color:var(--ink2); }
+/* RA, Dec y Go pegados en un solo control. */
+.joined { display:inline-flex; }
+.joined > * { border-radius:0; margin-left:-1px; }
+.joined > :first-child { border-radius:9px 0 0 9px; margin-left:0; }
+.joined > :last-child { border-radius:0 9px 9px 0; }
+.joined > :focus { position:relative; z-index:1; }
 button { background:var(--s2); color:var(--ink1); border:1px solid var(--border);
-  border-radius:8px; padding:7px 15px; cursor:pointer; font:inherit; font-size:16px;
-  transition:border-color .12s, background .12s; }
+  border-radius:9px; padding:7px 15px; cursor:pointer; font:inherit; font-size:15px;
+  transition:border-color .12s, background .12s, color .12s; }
+button.ghost { background:none; border-color:transparent; color:var(--ink2); padding:6px 11px; }
+button.ghost:hover { background:var(--s2); border-color:var(--border); color:var(--ink1); }
 button:hover { border-color:#2e3d5e; background:var(--s3); }
 button:focus-visible { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
 button.primary { background:var(--accent); border-color:var(--accent); color:#070b16; font-weight:600; }
 button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi); }
 
-.main { display:grid; grid-template-columns:372px 1fr; gap:14px; margin-top:12px; align-items:start; }
-.filters { background:var(--s1); border:1px solid var(--border); border-radius:12px; padding:14px 16px;
-  position:sticky; top:16px; display:flex; flex-direction:column; gap:12px; }
+.main { display:grid; grid-template-columns:330px 1fr; gap:20px; margin-top:18px; align-items:start; }
+.filters { background:var(--s1); border:1px solid var(--border); border-radius:14px; padding:16px 18px;
+  position:sticky; top:76px; display:flex; flex-direction:column; gap:12px; }
 .fhead { display:flex; align-items:center; gap:8px; font:700 14px/1 var(--font);
   text-transform:uppercase; letter-spacing:.08em; color:var(--ink2); margin-bottom:2px; }
 .fhead .badge { background:var(--accent); color:#070b16; border-radius:20px; padding:2px 9px;
@@ -51,21 +86,28 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
   font-size:14px; padding:2px 4px; }
 .fhead .clear:hover { color:var(--accent-hi); background:none; border:none; }
 .frow { display:flex; align-items:center; gap:9px; }
-.frow > span { width:88px; flex:0 0 auto; color:var(--ink3); font-size:16px; }
-.frow input { width:104px; padding:8px 10px; } .frow select { flex:1; min-width:0; padding:8px 10px; }
+.frow > span { width:92px; flex:0 0 auto; color:var(--ink2); font-size:14.5px; }
+.frow input { flex:1; min-width:0; width:0; padding:7px 10px; } .frow select { flex:1; min-width:0; }
 .fcheck { display:flex; align-items:center; gap:9px; color:var(--ink2); font-size:16.5px; margin-top:2px; }
 .fcheck input[type=checkbox] { width:18px; height:18px; accent-color:var(--accent); }
 .fnote { color:var(--ink3); font-size:15px; line-height:1.4; }
 
 .content { min-width:0; }
-.query { background:var(--s1); border:1px solid var(--border); border-radius:12px;
-  padding:16px 18px; display:flex; flex-direction:column; gap:11px; margin-bottom:14px; }
-.query-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-.query-row code { color:var(--accent-hi); font:16px var(--mono); }
-/* :not() para no pisar el color de los tags — antes ganaba este porque "clase+elemento" tiene más
-   especificidad que la clase sola de esos elementos. */
-.query-row span:not(.tag) { color:var(--ink2); font-weight:500; font-size:16px; }
-
+.query { background:linear-gradient(180deg, var(--s2), var(--s1) 140px); border:1px solid var(--border);
+  border-radius:16px; padding:20px 22px; display:flex; flex-direction:column; gap:16px; margin-bottom:22px;
+  box-shadow:0 18px 40px -28px rgba(0,0,0,.9); }
+.query-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.query-title { display:flex; flex-direction:column; gap:5px; }
+.eyebrow { font:700 11.5px/1 var(--font); text-transform:uppercase; letter-spacing:.1em; color:var(--accent); }
+.query-title code { font:600 17px/1.2 var(--mono); color:var(--ink1); letter-spacing:-.2px; }
+.query-tags { display:flex; gap:7px; flex-wrap:wrap; }
+/* Propiedades de la query como pares etiqueta/valor (antes "z=1.33 Log M★=7.35" en una línea corrida). */
+.qstats { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:1px; margin:0;
+  background:var(--border); border:1px solid var(--border); border-radius:11px; overflow:hidden; }
+.qstats > div { background:var(--s1); padding:10px 14px; }
+.qstats dt { font:600 11.5px/1 var(--font); text-transform:uppercase; letter-spacing:.08em; color:var(--ink3); }
+.qstats dd { margin:6px 0 0; font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+.nav-row { display:flex; gap:6px; margin:-6px 0 10px -11px; }
 /* Tags (morfología, PRISM, gratings, avisos) — un solo componente visual. .prism usa teal porque
    así se pinta su curva en el espectro; .gratings naranjo, distinto pero igual de contenido, para
    poder distinguir "tiene PRISM" de "tiene gratings" de un vistazo sin volver a saturado por todos
@@ -98,38 +140,61 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .spec-head { display:flex; gap:12px; align-items:baseline; margin-bottom:2px; font:600 14px/1 var(--font); }
 .spec-head span { color:var(--ink3); font-weight:500; }
 
-.pager { display:flex; align-items:center; gap:10px; margin-top:8px; }
-.pager.bottom { margin-top:16px; justify-content:center; }
-.pager span { color:var(--ink3); font:600 15px/1 var(--font); font-variant-numeric:tabular-nums; }
-.pager button:disabled { opacity:.4; cursor:default; }
-.pager button:disabled:hover { border-color:var(--border); background:var(--s2); }
-.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-top:10px; }
+.pager { display:inline-flex; align-items:center; gap:2px; background:var(--s1);
+  border:1px solid var(--border); border-radius:10px; padding:3px; flex:0 0 auto; }
+.pager.bottom { display:flex; width:max-content; margin:22px auto 0; }
+.pager span { color:var(--ink2); font:600 13.5px/1 var(--font); font-variant-numeric:tabular-nums; padding:0 10px; }
+.pager button { background:none; border:none; font-size:18px; line-height:1; padding:5px 11px; border-radius:7px; color:var(--ink2); }
+.pager button:hover { background:var(--s3); color:var(--ink1); border:none; }
+.pager button:disabled { opacity:.3; cursor:default; }
+.pager button:disabled:hover { background:none; color:var(--ink2); }
+/* Encabezado de cada lista: título + contexto a la izquierda, paginador a la derecha. */
+.list-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px 20px; flex-wrap:wrap; }
+.list-title h2 { margin:0; font-size:19px; font-weight:650; letter-spacing:-.2px; }
+.list-meta { color:var(--ink3); font-size:14px; margin-top:3px; }
+.list-meta .linkish { font-size:14px; }
+.callout { display:flex; align-items:center; gap:10px; margin:12px 0 0; padding:10px 14px;
+  border-radius:10px; font-size:14.5px; line-height:1.45; }
+.callout.info { background:var(--accent-wash); border:1px solid var(--accent-dim); color:var(--ink2); }
+.callout.warn { background:var(--warn-dim); border:1px solid #e8a26240; color:#f1c79d; }
+.spinner { flex:0 0 auto; width:14px; height:14px; border-radius:50%;
+  border:2px solid var(--accent-dim); border-top-color:var(--accent-hi); animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:14px; }
 /* La imagen llega al borde de la tarjeta (sin relleno alrededor) y el contorno de la tarjeta marca
    dónde empieza y termina cada galaxia (2026-10-10: antes 10 px de relleno y un borde casi invisible). */
-.card { position:relative; text-align:left; background:var(--s1); border:1px solid rgba(255,255,255,.10);
-  border-radius:10px; padding:0; overflow:hidden; cursor:pointer; color:inherit;
+.card { position:relative; text-align:left; background:var(--s1); border:1px solid rgba(255,255,255,.08);
+  border-radius:12px; padding:0; overflow:hidden; cursor:pointer; color:inherit; font-size:inherit;
   transition:border-color .15s, background .15s, transform .15s, box-shadow .15s; }
-.card:hover { border-color:var(--accent); background:var(--s2); transform:translateY(-2px);
-  box-shadow:0 8px 20px -8px rgba(0,0,0,.5); }
-.card .rank { position:absolute; top:6px; left:6px; background:rgba(4,7,15,.85);
-  color:var(--accent-hi); font:700 12.5px/1 var(--font); padding:3px 8px; border-radius:6px;
-  border:1px solid var(--border); z-index:1; }
+.card:hover { border-color:var(--accent-dim); background:var(--s2); transform:translateY(-3px);
+  box-shadow:0 14px 28px -14px rgba(0,0,0,.8), 0 0 0 1px var(--accent-dim); }
+.card .rank { position:absolute; top:7px; left:7px; background:rgba(4,7,15,.72);
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  color:var(--ink1); font:600 12px/1 var(--font); padding:4px 8px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.12); z-index:1; font-variant-numeric:tabular-nums; }
 .card .strip { margin-bottom:6px; }
-.card .sim { font:700 15px/1 var(--mono); color:var(--accent-hi); padding:7px 9px 0; }
-.card .sim em { color:var(--teal); font-style:normal; }
+.card .sim { font:650 16px/1 var(--font); color:var(--accent-hi); padding:9px 10px 0;
+  font-variant-numeric:tabular-nums; }
+.card .sim small { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--ink3); }
+.card .sim em { color:var(--teal); font-style:normal; font-size:12px; }
 /* Lista vertical Campo/Redshift/Masa/Clase/Espectro (antes una fila compacta): cada dato con su
    etiqueta, uno debajo del otro — más fácil de leer de un vistazo que "z 2.5 M★ 8.4 uds" corrido. */
-.props-list { display:flex; flex-direction:column; gap:1px; padding:5px 9px 8px; }
+.props-list { display:flex; flex-direction:column; gap:2px; padding:7px 10px 10px; }
 .prow { display:flex; align-items:baseline; gap:6px; font-size:13px; }
 .prow .pk { color:var(--ink3); flex:0 0 auto; min-width:64px; }
-.prow .pv { color:var(--ink1); font-weight:500; display:inline-flex; gap:5px; flex-wrap:wrap; }
+.prow .pv { color:var(--ink1); font-weight:500; display:inline-flex; gap:5px; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
 .card .tag { padding:1px 5px; font-size:10.5px; }
 .card .prow.spec-tags { gap:4px; margin-top:3px; }   /* PRISM y Gratings lado a lado */
 
 .err { margin:10px 0; padding:10px 14px; border-radius:8px; background:#3a1c1c;
   border:1px solid #6b2b2b; color:#f2b8b8; font-size:16px; }
 
-@media (max-width:760px) { .main { grid-template-columns:1fr; } .filters { position:static; } }
+@media (max-width:760px) { .main { grid-template-columns:1fr; } .filters { position:static; }
+  .bar-group.locate { padding-left:0; border-left:none; }
+  .app { padding:0 16px 48px; } .topbar { margin:0 -16px 12px; padding:10px 16px; }
+  h1 { font-size:16px; } .status-pill { display:none; }
+  .bar-group, .ctl, .ctl select { min-width:0; max-width:100%; } .ctl { flex-wrap:wrap; }
+  .bar .find { width:100%; } .list-head .pager { margin-left:auto; } }
 .bar .coord { width:112px; }
 .linkish { background:none; border:none; color:var(--accent-hi); cursor:pointer; padding:0 2px;
   font:inherit; text-decoration:underline; text-underline-offset:2px; }
@@ -160,7 +225,7 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 
 /* Enlaces al DJA (espectro por disperser, cutout JWST, mapa interactivo) — un chip por enlace,
    todos bajo un mismo encabezado para que no pasen desapercibidos entre el resto del panel. */
-.dja-block { margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+.dja-block { padding-top:16px; border-top:1px solid var(--border); }
 .dja-block .group-title { margin-bottom: 9px; }
 .ext-links { display:flex; flex-wrap:wrap; gap:9px; margin-bottom:8px; }
 .ext-link { display:inline-flex; align-items:center; gap:6px; font-size:14px; color:var(--ink1);

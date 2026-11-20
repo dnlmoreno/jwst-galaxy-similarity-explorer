@@ -21,7 +21,7 @@ function Arrow() {
 const NUM = ['redshift', 'log_mstar', 'log_sfr']
 const CAT = ['field', 'morphology_name']
 const BOOL = ['has_spec', 'is_prism', 'has_gratings']
-const ENC_LABEL = { m1: 'M1', m2: 'M2' }
+const ENC_LABEL = { m2: 'M2' }
 const PAGE_SIZE = 100 // fijo, sin selector: 100 galaxias por página (browse) y por búsqueda de vecinos
 const DIRECTIONS = [
   { v: 'image:image', label: 'Image → Image' },
@@ -31,8 +31,19 @@ const DIRECTIONS = [
   // galaxias con PRISM: promedio de imagen y espectro en el espacio compartido (engine.loadJoint)
   { v: 'joint:joint', label: 'Image + Spectrum → Image + Spectrum' },
 ]
+// Cómo se comparan las imágenes (imagen→imagen y la conjunta). "Same information": la galería del
+// conjunto de filtros de la query, codificada solo con esos filtros (engine.loadGallery), para que
+// una galaxia con pocos filtros encuentre también galaxias con todos; "Same filters": todas las
+// galaxias tal como fueron observadas (sus vecinos suelen tener sus mismos filtros).
+const COMPARE = [
+  { v: 'matched', label: 'Same information' },
+  { v: 'observed', label: 'Same filters' },
+]
+// Con tan pocos filtros, "Same information" da vecinos menos parecidos en redshift y masa (medido
+// en el repo del paper, docs/methods.md: 1 a 4 filtros).
+const FEW_FILTERS = 4
 // Nombre legible de cada archivo de vectores en el aviso de descarga.
-const DL_LABEL = { m1: 'M1 vectors', m2: 'M2 vectors', m2_shared: 'M2 image vectors (shared space)', m2_spec: 'M2 spectrum vectors', m2_shared_prism: 'M2 image vectors (PRISM galaxies)' }
+const DL_LABEL = { gallery_encoder: 'vectors for this filter set', gallery_shared: 'image vectors for this filter set (PRISM galaxies)', m2: 'M2 vectors', m2_shared: 'M2 image vectors (shared space)', m2_spec: 'M2 spectrum vectors', m2_shared_prism: 'M2 image vectors (PRISM galaxies)' }
 const EMPTY = { zmin: '', zmax: '', mmin: '', mmax: '', smin: '', smax: '', field: '', morph: '', hasSpec: false }
 const fmt = (v) => (v == null || !Number.isFinite(v) ? '—' : Number(v).toFixed(2))
 
@@ -76,9 +87,23 @@ function BandStrip({ oid, bandsAll, mask, big }) {
 function Pager({ page, setPage, totalPages, rangeLabel, bottom }) {
   return (
     <div className={`pager ${bottom ? 'bottom' : ''}`}>
-      <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page <= 0}>‹ Prev</button>
+      <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page <= 0} aria-label="Previous page">‹</button>
       <span>{rangeLabel}</span>
-      <button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Next ›</button>
+      <button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1} aria-label="Next page">›</button>
+    </div>
+  )
+}
+
+// Encabezado de cada lista (explorar, por coordenada, vecinos): título, una línea de contexto y el
+// paginador a la derecha — el mismo para las tres, para que la página se lea igual en todas.
+function ListHead({ title, children, pager }) {
+  return (
+    <div className="list-head">
+      <div className="list-title">
+        <h2>{title}</h2>
+        {children && <div className="list-meta">{children}</div>}
+      </div>
+      {pager}
     </div>
   )
 }
@@ -101,6 +126,7 @@ export default function App() {
   const [downloads, setDownloads] = useState([])  // descargas grandes en curso [{name, loaded, total}]
   const [model, setModel] = useState('m2')
   const [direction, setDirection] = useState('image:image')
+  const [compare, setCompare] = useState('matched')
   const [query, setQuery] = useState(null)
   const [history, setHistory] = useState([])
   const [find, setFind] = useState('')
@@ -128,7 +154,7 @@ export default function App() {
       const [os, morphData] = await Promise.all([loadOids(m), loadColumn(morph, m.columns[morph].type)])
       setMan(m); setOids(os); setWallCols({ [morph]: { ...m.columns[morph], data: morphData } })
       // 2) El resto del catálogo, todo A LA VEZ, mientras la persona ve la portada.
-      const names = [...NUM, ...CAT, ...BOOL, 'bands_mask', 'ra', 'dec']
+      const names = [...NUM, ...CAT, ...BOOL, 'bands_mask', 'ra', 'dec', m.galleries.column]
       const [datas, spi] = await Promise.all([
         Promise.all(names.map((name) => loadColumn(name, m.columns[name].type))),
         // sin la leyenda de dispersores los espectros no se etiquetan, pero el resto del sitio sirve:
@@ -138,11 +164,10 @@ export default function App() {
       const c = {}
       names.forEach((name, j) => { c[name] = { ...m.columns[name], data: datas[j] } })
       setCols(c); setDispersers(spi.dispersers || [])
-      // 3) Precargas, en orden de uso: la torre del encoder por defecto (57 MB; casi toda búsqueda
-      //    la usa) y después lo chico de las búsquedas con espectro (5,5 MB + el mapa espectro↔pool).
-      //    En serie para no repartir el ancho de banda: la torre por defecto queda lista antes.
+      // 3) Precargas: lo chico de las búsquedas con espectro (5,5 MB + el mapa espectro↔pool). La
+      //    torre del encoder (57 MB) solo la usa "Same filters" (ver el efecto de la dirección); con
+      //    "Same information" cada búsqueda baja la galería de su conjunto de filtros.
       ;(async () => {
-        await prefetchTower(m.default_encoder)
         const cm = m.cross_modal?.[m.default_encoder]
         if (cm) {
           prefetchTower(cm.spec_space)
@@ -181,6 +206,11 @@ export default function App() {
   }, [spectrum])
 
   const [source, target] = direction.split(':')
+  // Solo imagen→imagen y la conjunta comparan imágenes entre sí: ahí aplica "Same information".
+  const imagesCompared = direction === 'image:image' || direction === 'joint:joint'
+  // Filtros de la query (los del conjunto de su galería) cuando son pocos para "Same information".
+  const queryBands = man && cols && query != null ? man.galleries.sets[cols[man.galleries.column].data[query]].bands : null
+  const fewFilters = compare === 'matched' && imagesCompared && queryBands && queryBands.length <= FEW_FILTERS
   const encCanCross = !!man?.cross_modal?.[model]
   useEffect(() => { if (!encCanCross && direction !== 'image:image') setDirection('image:image') }, [encCanCross, direction])
   // Precarga al ELEGIR (antes de la búsqueda) solo lo que esa dirección va a usar:
@@ -191,14 +221,14 @@ export default function App() {
   //   conjunta           los espectros + las filas de imagen de las galaxias con PRISM (5,5 MB)
   useEffect(() => {
     if (!man) return
-    if (direction === 'image:image') { prefetchTower(model); return }
+    if (direction === 'image:image') { if (compare === 'observed') prefetchTower(model); return }
     const cm = man.cross_modal?.[model]
     if (!cm) return
     prefetchTower(cm.spec_space)
     loadSpecMap(man.n_objects).catch((e) => console.warn('prefetch of the spectrum map failed:', e))
     if (direction === 'spectrum:image') prefetchTower(cm.image_space)
-    if (direction === 'joint:joint') prefetchTower(cm.image_space_prism)
-  }, [man, model, direction])
+    if (direction === 'joint:joint' && compare === 'observed') prefetchTower(cm.image_space_prism)
+  }, [man, model, direction, compare])
 
   const catVal = (name, r) => { const c = cols[name]; const code = c.data[r]; return code ? c.legend[code - 1] : null }
 
@@ -294,10 +324,11 @@ export default function App() {
   // Nueva galaxia, modelo, dirección o filtro → es una búsqueda distinta, vuelve a la página 1 de
   // resultados. Se ajusta DURANTE el render (no en un efecto aparte) para que no haya un frame con
   // la página vieja y el contexto nuevo a la vez (ver "adjusting state during render" de React).
-  const searchIdRef = useRef({ query, model, direction, buildMask })
+  const searchIdRef = useRef({ query, model, direction, compare, buildMask })
   if (searchIdRef.current.query !== query || searchIdRef.current.model !== model ||
-      searchIdRef.current.direction !== direction || searchIdRef.current.buildMask !== buildMask) {
-    searchIdRef.current = { query, model, direction, buildMask }
+      searchIdRef.current.direction !== direction || searchIdRef.current.compare !== compare ||
+      searchIdRef.current.buildMask !== buildMask) {
+    searchIdRef.current = { query, model, direction, compare, buildMask }
     if (resultsPage !== 0) setResultsPage(0)
   }
 
@@ -311,12 +342,13 @@ export default function App() {
       const res = await search({
         man, model, i: query, source: src, target: tgt,
         k: PAGE_SIZE, offset: resultsPage * PAGE_SIZE, poolMask: buildMask(),
+        matched: compare === 'matched',
       })
       const ms = Math.round(performance.now() - t0)
       if (res == null) { setResults(null); setErr('This galaxy has no PRISM spectrum — pick another or change the direction') }
-      else setResults({ ...res, ms, model, source: src, target: tgt })
+      else setResults({ ...res, ms, model, source: src, target: tgt, matched: compare === 'matched' && imagesCompared })
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
-  }, [query, man, model, direction, buildMask, resultsPage])
+  }, [query, man, model, direction, compare, imagesCompared, buildMask, resultsPage])
   useEffect(() => { run() }, [run])
 
   // Navegación: `pick` apila la query actual (incluido `null` = "estaba en la grilla de explorar")
@@ -372,7 +404,7 @@ export default function App() {
       <button key={poolRow} className="card" onClick={() => pick(poolRow)}>
         {rank != null && <span className="rank">#{rank}</span>}
         <RgbImg oid={r.oid} />
-        {sim != null && <div className="sim">Sim {sim.toFixed(3)}{specTarget && <em> Spec</em>}{jointTarget && <em> Img+Spec</em>}</div>}
+        {sim != null && <div className="sim"><small>Sim</small> {sim.toFixed(3)}{specTarget && <em> Spec</em>}{jointTarget && <em> Img+Spec</em>}</div>}
         {arcsec != null && <div className="sim">{arcsec < 10 ? arcsec.toFixed(2) : arcsec.toFixed(0)}″ away</div>}
         <div className="props-list">
           <div className="prow"><span className="pk">Field</span><span className="pv">{r.field}</span></div>
@@ -396,39 +428,53 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
+      <header className="topbar">
         <button className="brand-btn" onClick={() => setEntered(false)}>
           <BrandMark />
           <h1>{PROJECT.title}</h1>
         </button>
-        <span className="status">{status}</span>
-        <button className="linkish about-btn" onClick={() => setShowAbout(true)}>About</button>
+        <span className="status-pill">{status}</span>
+        <button className="ghost about-btn" onClick={() => setShowAbout(true)}>About</button>
       </header>
       {showAbout && <About man={man} onClose={() => setShowAbout(false)} />}
 
+      {/* Dos grupos: CÓMO se busca (dirección y comparación) y CÓMO se llega a una galaxia
+          (coordenadas, oid, al azar). Back/Home van sobre el contenido, que es lo que navegan. */}
       {man && (
         <div className="bar">
-          <label>Model
-            <select value={model} onChange={(e) => setModel(e.target.value)}>
-              {man.encoders.map((e) => <option key={e} value={e}>{ENC_LABEL[e] || e}</option>)}
-            </select>
-          </label>
-          <label>Search
-            <select value={direction} onChange={(e) => setDirection(e.target.value)}>
-              {DIRECTIONS.map((d) => <option key={d.v} value={d.v} disabled={d.v !== 'image:image' && !encCanCross}>{d.label}</option>)}
-            </select>
-          </label>
-          <div style={{ flex: 1 }} />
-          {history.length > 0 && <button onClick={back}>← Back</button>}
-          {(query != null || coordQuery) && <button onClick={home} title="Back to browsing, with no galaxy selected">⌂ Home</button>}
-          <label>RA/Dec
-            <input className="coord" value={ra} placeholder="RA°" onChange={(e) => setRa(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goCoord()} />
-            <input className="coord" value={dec} placeholder="Dec°" onChange={(e) => setDec(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goCoord()} />
-          </label>
-          <button onClick={goCoord}>Go</button>
-          <input className="find" value={find} placeholder="Oid… (internal)"
-                 onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && pickFind()} />
-          <button onClick={random}>Random</button>
+          <div className="bar-group">
+            {man.encoders.length > 1 && <label className="ctl"><span>Model</span>
+              <select value={model} onChange={(e) => setModel(e.target.value)}>
+                {man.encoders.map((e) => <option key={e} value={e}>{ENC_LABEL[e] || e}</option>)}
+              </select>
+            </label>}
+            <label className="ctl"><span>Search</span>
+              <select value={direction} onChange={(e) => setDirection(e.target.value)}>
+                {DIRECTIONS.map((d) => <option key={d.v} value={d.v} disabled={d.v !== 'image:image' && !encCanCross}>{d.label}</option>)}
+              </select>
+            </label>
+            <div className="ctl" title="Same information: every galaxy is compared using only the NIRCam filters the query has, so galaxies observed with more filters can be found too. Same filters: galaxies as observed; neighbours tend to share the query's filters. Applies to searches that compare images.">
+              <span>Compare</span>
+              <div className={`seg ${imagesCompared ? '' : 'off'}`} role="radiogroup" aria-label="Compare">
+                {COMPARE.map((c) => (
+                  <button key={c.v} role="radio" aria-checked={compare === c.v} className={compare === c.v ? 'on' : ''}
+                          disabled={!imagesCompared} onClick={() => setCompare(c.v)}>{c.label}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="bar-group locate">
+            <div className="ctl"><span>RA / Dec</span>
+              <div className="joined">
+                <input className="coord" value={ra} placeholder="RA°" aria-label="RA in degrees" onChange={(e) => setRa(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goCoord()} />
+                <input className="coord" value={dec} placeholder="Dec°" aria-label="Dec in degrees" onChange={(e) => setDec(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goCoord()} />
+                <button onClick={goCoord}>Go</button>
+              </div>
+            </div>
+            <input className="find" value={find} placeholder="Oid… (internal)" aria-label="Oid"
+                   onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && pickFind()} />
+            <button className="primary" onClick={random}>Random galaxy</button>
+          </div>
         </div>
       )}
 
@@ -456,16 +502,31 @@ export default function App() {
           </aside>
 
           <section className="content">
+            {(history.length > 0 || query != null || coordQuery) && (
+              <div className="nav-row">
+                {history.length > 0 && <button className="ghost" onClick={back}>← Back</button>}
+                {(query != null || coordQuery) && <button className="ghost" onClick={home} title="Back to browsing, with no galaxy selected">⌂ Home</button>}
+              </div>
+            )}
             {Q && (
               <div className="query">
-                <div className="query-row">
-                  <b>Query</b> <code>RA {Q.ra.toFixed(5)} · Dec {Q.dec.toFixed(5)}</code>
-                  <span>z={fmt(Q.z)}</span><span>Log M★={fmt(Q.m)}</span><span>Log SFR={fmt(Q.sfr)}</span><span>{Q.field}</span>
-                  {Q.morph && <span className="tag neutral">{Q.morph}</span>}
-                  {Q.prism && <span className="tag prism">PRISM</span>}
-                  {Q.gratings && <span className="tag gratings">Gratings</span>}
-                  {source !== 'image' && !Q.prism && <span className="tag warn">No PRISM</span>}
+                <div className="query-head">
+                  <div className="query-title">
+                    <span className="eyebrow">Query galaxy</span>
+                    <code>RA {Q.ra.toFixed(5)} · Dec {Q.dec.toFixed(5)}</code>
+                  </div>
+                  <div className="query-tags">
+                    {Q.morph && <span className="tag neutral">{Q.morph}</span>}
+                    {Q.prism && <span className="tag prism">PRISM</span>}
+                    {Q.gratings && <span className="tag gratings">Gratings</span>}
+                    {source !== 'image' && !Q.prism && <span className="tag warn">No PRISM</span>}
+                  </div>
                 </div>
+                <dl className="qstats">
+                  <div><dt>Redshift</dt><dd>{fmt(Q.z)}</dd></div>
+                  <div><dt>Log M★</dt><dd>{fmt(Q.m)}</dd></div>
+                  <div><dt>Log SFR</dt><dd>{fmt(Q.sfr)}</dd></div>
+                  <div><dt>Field</dt><dd>{Q.field}</dd></div>                </dl>
                 <div className={`detail ${Q.spec ? 'split' : ''}`}>
                   <div className="detail-left">
                     <div className="detail-col rgb-col">
@@ -524,11 +585,11 @@ export default function App() {
               const rangeLabel = `${(coordPage * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((coordPage + 1) * PAGE_SIZE, coordDisplay.total).toLocaleString('en')} of ${coordDisplay.total.toLocaleString('en')}`
               return (
                 <>
-                  <div className="status">
-                    Nearest to RA {coordQuery.ra.toFixed(5)} · Dec {coordQuery.dec.toFixed(5)}, closest first.{' '}
+                  <ListHead title="Nearest by position"
+                            pager={<Pager page={coordPage} setPage={setCoordPage} totalPages={coordTotalPages} rangeLabel={rangeLabel} />}>
+                    RA {coordQuery.ra.toFixed(5)} · Dec {coordQuery.dec.toFixed(5)}, closest first ·{' '}
                     <button className="linkish" onClick={() => setCoordQuery(null)}>Back to browsing</button>
-                  </div>
-                  <Pager page={coordPage} setPage={setCoordPage} totalPages={coordTotalPages} rangeLabel={rangeLabel} />
+                  </ListHead>
                   <div className="grid">{coordDisplay.hits.map((h) => Card(h.row, null, h.rank, h.arcsec))}</div>
                   <Pager page={coordPage} setPage={setCoordPage} totalPages={coordTotalPages} bottom rangeLabel={rangeLabel} />
                 </>
@@ -537,18 +598,19 @@ export default function App() {
 
             {!Q && !coordQuery && (
               <>
-                <div className="status">Browse the catalog — click a galaxy to see its nearest neighbours,
-                  or search by <b style={{ color: 'var(--accent-hi)' }}>RA/Dec</b>.{' '}
-                  <button className="linkish" onClick={() => setPage(Math.floor(Math.random() * totalPages))}>Shuffle</button></div>
-                <Pager page={page} setPage={setPage} totalPages={totalPages}
-                       rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />
+                <ListHead title="Browse the catalog"
+                          pager={<Pager page={page} setPage={setPage} totalPages={totalPages}
+                                        rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />}>
+                  Click a galaxy to see its nearest neighbours, or search by RA/Dec ·{' '}
+                  <button className="linkish" onClick={() => setPage(Math.floor(Math.random() * totalPages))}>Shuffle</button>
+                </ListHead>
                 <div className="grid">{browse.map((r) => Card(r, null))}</div>
                 <Pager page={page} setPage={setPage} totalPages={totalPages} bottom
                        rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />
               </>
             )}
             {err && <div className="err">{err}</div>}
-            {busy && <div className="status">{downloads.length
+            {busy && <div className="callout info"><span className="spinner" aria-hidden="true" />{downloads.length
               ? 'Downloading ' + downloads.map((dl) => `${DL_LABEL[dl.name] || dl.name} · ${(dl.loaded / 1e6).toFixed(0)} / ${(dl.total / 1e6).toFixed(0)} MB (${Math.round(100 * dl.loaded / dl.total)}%)`).join(' · ') + ' — only the first time'
               : 'Searching…'}</div>}
             {results && cols && !err && (() => {
@@ -556,11 +618,13 @@ export default function App() {
               const rangeLabel = `${(resultsPage * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((resultsPage + 1) * PAGE_SIZE, results.total).toLocaleString('en')} of ${results.total.toLocaleString('en')}`
               return (
                 <>
-                  <div className="status">
-                    {rangeLabel} nearest {specTarget ? 'spectra' : jointTarget ? 'galaxies by image + spectrum (PRISM galaxies; mean of both in the shared space)' : 'images'} · {ENC_LABEL[results.model]} ·{' '}
-                    {results.source[0]}→{results.target[0]} · {results.ms} ms (in your browser)
-                  </div>
-                  <Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} rangeLabel={rangeLabel} />
+                  <ListHead title={`Nearest ${specTarget ? 'spectra' : jointTarget ? 'galaxies by image + spectrum' : 'images'}`}
+                            pager={<Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} rangeLabel={rangeLabel} />}>
+                    {jointTarget && 'PRISM galaxies; mean of both in the shared space · '}
+                    {ENC_LABEL[results.model]} · {DIRECTIONS.find((d) => d.v === `${results.source}:${results.target}`)?.label}
+                    {results.matched ? ` · compared with ${queryBands?.length ?? '?'} filter${queryBands?.length === 1 ? '' : 's'}` : ''} · {results.ms} ms in your browser
+                  </ListHead>
+                  {fewFilters && results.matched && <div className="callout warn">This galaxy has only {queryBands.length} NIRCam filter{queryBands.length === 1 ? '' : 's'} ({queryBands.join(', ')}): with so little information its neighbours are less similar in redshift and mass.</div>}
                   <div className="grid">{results.hits.map((h) => Card(h.poolRow, h.sim, h.rank))}</div>
                   <Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} bottom rangeLabel={rangeLabel} />
                 </>

@@ -137,6 +137,54 @@ export async function loadRow(name, d, i) {
   return rowOf(all, d, i)
 }
 
+// Galería de un conjunto de filtros ("Same information"): los vectores de las galaxias que tienen
+// todos los filtros del conjunto, codificadas por M2 SOLO con esos filtros, y su fila en el pool
+// (`encoder`) o en spec_oids (`shared`). Se descarga la primera vez que se busca con ese conjunto y
+// queda en caché. Vienen en f16 o f32 (f32 donde f16 cambia los vecinos; lo dice el manifest).
+// Medido (docs/methods.md del repo del paper): las galaxias incompletas pasan a encontrar galaxias
+// con todos los filtros en vez de solo las de su mismo programa.
+export function loadGallery(man, space, setIndex) {
+  const g = man.galleries, e = g.sets[setIndex]
+  const type = e?.[`${space}_type`]
+  if (!type) throw new Error(`no ${space} gallery for filter set ${e?.set}`)
+  return cached(`gallery:${space}:${e.set}`, async () => {
+    const url = `${g.base}/${space}/${e.set}`
+    const [bytes, rowBytes] = await Promise.all([
+      download(`${url}.${type}`, `gallery_${space}`),
+      get(`${url}.rows.i32`).then((r) => r.arrayBuffer()),
+    ])
+    const n = e[`${space}_n`], d = g.dims[space]
+    const G = type === 'f16'
+      ? f16ToF32(new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2))
+      : new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
+    const rows = new Int32Array(rowBytes)
+    if (G.length !== n * d || rows.length !== n) throw new Error(`${url}: ${G.length / d} vectors, ${rows.length} rows, expected ${n}`)
+    return { G, rows, n, d }
+  })
+}
+
+// Posición de `value` en `rows` (creciente), o -1.
+export function rowIndex(rows, value) {
+  let lo = 0, hi = rows.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (rows[mid] === value) return mid
+    if (rows[mid] < value) lo = mid + 1
+    else hi = mid - 1
+  }
+  return -1
+}
+
+// Página del ranking dentro de una galería: la query es la galería misma en la fila `qRow`, los
+// resultados se traducen con `rows` y la máscara (sobre las filas que traducen `rows`) se lleva a la
+// galería. Igual que la búsqueda de siempre, el rank es el de la galería completa sin filtrar.
+export function rankGallery(G, rows, d, qRow, mask, offset, k) {
+  let maskG = null
+  if (mask) { maskG = new Uint8Array(rows.length); for (let r = 0; r < rows.length; r++) maskG[r] = mask[rows[r]] }
+  const { total, hits } = rankPage(G, rows.length, d, rowOf(G, d, qRow), qRow, maskG, offset, k)
+  return { total, hits: hits.map((h) => ({ row: rows[h.row], sim: h.sim, rank: h.rank })) }
+}
+
 // Precarga en segundo plano (no bloquea): la usa la app apenas carga el catálogo (la torre por
 // defecto) y al elegir una dirección con espectro (el espacio compartido). Un fallo se avisa en la
 // consola; la búsqueda real lo reintenta y muestra el error si persiste.
@@ -298,6 +346,27 @@ export function loadJoint(man) {
   return _joint
 }
 
+// Galería CONJUNTA de un conjunto de filtros: como loadJoint, con el lado de imagen de la galería
+// `shared` del conjunto (sus galaxias con PRISM, codificadas solo con esos filtros) y el espectro de
+// siempre. Filas = filas de spec_oids.
+export function loadJointGallery(man, setIndex) {
+  return cached(`joint:${man.galleries.sets[setIndex].set}`, async () => {
+    const cm = man.cross_modal.m2
+    const [{ G: I, rows, d }, S] = await Promise.all([loadGallery(man, 'shared', setIndex), loadTower(cm.spec_space)])
+    if (man.spaces[cm.spec_space] !== d) throw new Error('image and spectrum spaces differ in dimension')
+    const J = new Float32Array(rows.length * d)
+    for (let r = 0; r < rows.length; r++) {
+      const a = r * d, b = rows[r] * d
+      let norm = 0
+      for (let t = 0; t < d; t++) { const v = I[a + t] + S[b + t]; J[a + t] = v; norm += v * v }
+      norm = Math.sqrt(norm)
+      if (!(norm > 0)) throw new Error(`joint vector of spectrum row ${rows[r]} has zero norm`)
+      for (let t = 0; t < d; t++) J[a + t] /= norm
+    }
+    return { J, rows, d }
+  })
+}
+
 // Búsqueda en cualquiera de las 4 direcciones (más la conjunta, `joint`→`joint`). `i` = fila del pool del oid query; `source`/`target`
 // ∈ {image, spectrum}. img→img usa la torre del modelo; cualquier modo con espectro usa el espacio
 // COMPARTIDO (imagen=`m2_shared`, espectro=`m2_spec`). Devuelve `{hits, total}` — `hits` son
@@ -306,8 +375,33 @@ export function loadJoint(man) {
 // una galaxia mantiene su rank aunque el filtro haga que otras ya no aparezcan. `offset`/`k` paginan
 // sobre ese ranking ya filtrado (página siguiente = mismo ranking, más adelante), y `total` es cuántas
 // galaxias pasan el filtro en total — para poder mostrar "51–100 de 12.205" y saber cuándo parar.
-export async function search({ man, model, i, source = 'image', target = 'image', k = 24, offset = 0, poolMask = null }) {
+//
+// `matched` ("Same information"): imagen→imagen y la conjunta buscan en la galería del conjunto de
+// filtros de la query (loadGallery) en vez de en la de todas las galaxias tal como fueron observadas.
+// Las direcciones con espectro como query o como galería no cambian: no tienen conjunto de filtros
+// que igualar.
+export async function search({ man, model, i, source = 'image', target = 'image', k = 24, offset = 0, poolMask = null, matched = false }) {
   if ((source === 'joint') !== (target === 'joint')) throw new Error('joint search is joint → joint only')
+  if (matched && (source === 'joint' || (source === 'image' && target === 'image'))) {
+    const setIndex = (await loadColumn(man.galleries.column, 'u8'))[i]
+    if (source === 'image') {
+      const { G, rows, d } = await loadGallery(man, 'encoder', setIndex)
+      const qRow = rowIndex(rows, i)
+      if (qRow < 0) throw new Error(`galaxy row ${i} is missing from its own filter-set gallery`)
+      const { total, hits } = rankGallery(G, rows, d, qRow, poolMask, offset, k)
+      return { total, hits: hits.map((h) => ({ poolRow: h.row, sim: h.sim, rank: h.rank })) }
+    }
+    const { specToPool, poolToSpec } = await loadSpecMap(man.n_objects)
+    const s = poolToSpec[i]
+    if (s < 0) return null                       // la query no tiene espectro PRISM
+    const { J, rows, d } = await loadJointGallery(man, setIndex)
+    const qRow = rowIndex(rows, s)
+    if (qRow < 0) throw new Error(`spectrum row ${s} is missing from its own filter-set gallery`)
+    let specMask = null
+    if (poolMask) { specMask = new Uint8Array(man.n_prism); for (let r = 0; r < man.n_prism; r++) specMask[r] = poolMask[specToPool[r]] }
+    const { total, hits } = rankGallery(J, rows, d, qRow, specMask, offset, k)
+    return { total, hits: hits.map((h) => ({ poolRow: specToPool[h.row], sim: h.sim, rank: h.rank })) }
+  }
   if (source === 'joint') {
     const { specToPool, poolToSpec } = await loadSpecMap(man.n_objects)
     const s = poolToSpec[i]
