@@ -17,8 +17,9 @@ heavy assets on this repo's own GitHub Releases (or an object store), the app on
 a citable snapshot on Zenodo with a DOI. Nothing runs server-side; there is no database.
 
 Its data come from the paper's training repository, `../jwst-multimodal-galaxies`, which exports
-the paper's two models (M1 and M2) once into a bundle; this repo *reads that bundle once* to
-generate the static payload (see §3) and does not depend on it at runtime.
+the paper's M2 once into a bundle (v1.0.0); this repo *reads that bundle once* to generate the
+static payload (see §3) and does not depend on it at runtime. (Until bundle v3.0.0 the site also
+served M1; it was removed on 2026-11-20 and v1.0.0 is the bundle kept.)
 
 ---
 
@@ -28,7 +29,8 @@ generate the static payload (see §3) and does not depend on it at runtime.
   jwst-multimodal-galaxies/results/explorer/<version>/   (the bundle: embeddings, cubes.h5, spectra.h5, catalog)
                     │   READ-ONLY, one-time "bridge"
                     ▼
-  tools/*.py  ──►  public/data/ (vectors, catalog, oids)   +   public/assets/ (RGB, band strips, spectra)
+  tools/*.py  ──►  public/data/ (vectors, catalog, oids)  +  public/galleries/ (one per filter set)
+                   +   public/assets/ (RGB, band strips, spectra)
                     │                                            static files, served as-is
                     ▼
   src/engine.js   ──►  loads those files, does `X @ q` similarity + filtering IN THE BROWSER
@@ -49,10 +51,13 @@ generate the static payload (see §3) and does not depend on it at runtime.
 ## 3. Where the data comes from (the one-time bridge)
 
 The source of truth is the bundle written by `scripts/export_explorer.py` of the training repo
-(`../jwst-multimodal-galaxies/results/explorer/<version>/`; v3.0.0 holds M1 `5338bdf2` and M2
-`2d29fa74`, with run ids and checkpoint SHA-256 in its `manifest.json`). It contains:
-- `embeddings_<space>.npy` — L2-normalized float32 vectors: `m1`, `m2` (the encoders, 64-d,
+(`../jwst-multimodal-galaxies/results/explorer/<version>/`; v1.0.0 holds M2 `2d29fa74`, with its
+run id and checkpoint SHA-256 in its `manifest.json`). It contains:
+- `embeddings_<space>.npy` — L2-normalized float32 vectors: `m2` (the image encoder, 64-d,
   image→image) and `m2_shared` / `m2_spec` (M2's shared space, 256-d, cross-modal).
+- `galleries/` — the coverage-matched galleries: for each of the 173 NIRCam filter sets present,
+  every galaxy whose filters include that set, encoded by M2 with only those filters (64-d encoder
+  vectors and their 256-d shared-space version for the PRISM galaxies), with their row indices.
 - `cubes.h5` — per-band uint8 stamps (442995 × 8 × 63 × 63), already display-normalized.
 - `spectra.h5` — rest-frame spectra, one group per oid, one subgroup per disperser block.
 - `catalog.parquet`, `oids.parquet`, `spec_oids.parquet`, `manifest.json`.
@@ -72,7 +77,7 @@ has them). Each is a one-time, idempotent generator.
 
 | Tool | Reads | Writes | Notes |
 |---|---|---|---|
-| `export_static_data.py` | bundle `embeddings_*.npy`, `catalog.parquet`, `oids`, `spec_oids` | `public/data/` | vectors→float16, catalog→columnar typed binaries, manifest |
+| `export_static_data.py` | bundle `embeddings_*.npy`, `catalog.parquet`, `oids`, `spec_oids`, `galleries/` | `public/data/`, `public/galleries/` | vectors→float16, catalog→columnar typed binaries, manifest; galleries as `.f16`/`.f32` + `.rows.i32` (`--galleries-out`, `--galleries-base`) |
 | `render_rgb.py` | `cubes.h5` | `public/assets/rgb/<sh>/<oid>.webp` | false-colour RGB composite, 63×63 |
 | `render_bands.py` | `cubes.h5` | `public/assets/bands/<sh>/<oid>.webp` | the 8 filters side-by-side in grayscale, 504×63 |
 | `export_spectra_static.py` | `spectra.h5` | `public/assets/spectra/<oid>.bin` + `index.json` | per-oid packed spectrum (all disperser blocks) |
@@ -80,7 +85,7 @@ has them). Each is a one-time, idempotent generator.
 Run order doesn't matter (they're independent). Typical:
 ```bash
 python tools/export_static_data.py
-python tools/render_rgb.py        # ~7 min, 443k images (v3.0.0)
+python tools/render_rgb.py        # ~7 min, 443k images
 python tools/render_bands.py      # ~1 h
 python tools/export_spectra_static.py
 ```
@@ -96,7 +101,9 @@ static serving (and is slow everywhere). **The exact same hash lives in `src/eng
 
 ### `public/data/` — vectors + catalog (small, loads on open)
 - `manifest.json` — the schema: `encoders`, `default_encoder`, `cross_modal`, `n_objects`,
-  `n_prism`, `spaces` (dims per space), `columns` (name→{type, legend?}), `bands_all`, `coverage`.
+  `n_prism`, `spaces` (dims per space), `columns` (name→{type, legend?}), `bands_all`, `coverage`,
+  `galleries` (filter sets with their bands, sizes and storage type, and `base`, the URL prefix the
+  gallery files are fetched from).
 - `oids.txt` — the 442,995 oids, one per line, in canonical row order (row `i` ↔ vector row `i`).
   The site loads `oids_delta.u8` instead when the manifest declares it (`oids.encoding = u8_delta`:
   first oid + N−1 u8 differences, 0.44 MB instead of 3 MB; same strings, checked).
@@ -107,19 +114,27 @@ static serving (and is slow everywhere). **The exact same hash lives in `src/eng
   categorical=u8 codes with a legend in the manifest, bool=u8, `bands_mask`=u16 bitmask over `bands_all`).
 - `spec_oids.txt` (10,766 PRISM oids) + `spec_row_to_pool.i32` (spectrum-matrix row → pool row).
 
+### `public/galleries/` — filter-set galleries (loads on demand)
+- `encoder/<set>.f16|f32` + `<set>.rows.i32` and `shared/<set>.f16|f32` + `<set>.rows.i32`, where
+  `<set>` is the bitstring of the filters kept, in `bands_all` order. float16 unless it changes the
+  10 nearest neighbours of sampled queries (38 of the 173 encoder galleries are float32: the sets
+  with few filters). The column `cols/filter_set.u8` gives each galaxy's set. 10.9 GB in total; a
+  search downloads only its query's set.
+
 ### `public/assets/` — images + spectra (heavy, loads on demand)
 - `rgb/<sh>/<oid>.webp` — RGB composite (grid cards + detail top).
 - `bands/<sh>/<oid>.webp` — the 8-band grayscale strip (detail: "each band separately").
 - `spectra/<oid>.bin` — packed spectrum, all disperser blocks (see the format in
   `export_spectra_static.py`; parsed by `engine.loadSpectrum`). Plus `index.json` = disperser legend.
 
-**Sizes (v3.0.0, measured):** data/ (vectors + catalog) 354 MB · RGB 612 MB · band strips 3.66 GB ·
-spectra 210 MB → **~4.8 GB total**. The catalog loads on open; each vector file loads the first time
-a search needs it (m1/m2 57 MB each, m2_shared 227 MB for the first cross-modal search); assets are
+**Sizes (v1.0.0, measured 2026-11-20):** data/ (vectors + catalog) 306 MiB · RGB 612 MiB · band
+strips 3,659 MiB · spectra 210 MiB → **~4.8 GB**, plus the galleries, 10.9 GB. The catalog loads on
+open; each vector file loads the first time a search needs it (m2 57 MB, m2_shared 227 MB for
+spectrum→image); each gallery the first time a query of its filter set is searched; assets are
 per-galaxy on demand.
 
-Everything under `public/data/vectors`, `public/data/*.txt/.i32`, and `public/assets/` is
-**gitignored** — it's generated, and too big for git (>100 MB files). It ships via Releases/R2.
+Everything under `public/data/vectors`, `public/data/cols`, `public/data/*.txt/.u8/.i32`,
+`public/galleries/` and `public/assets/` is **gitignored** — it's generated, and too big for git.
 
 ---
 
@@ -137,10 +152,12 @@ The stable API the UI (or any future UI) calls:
   restricted to `mask`, with each row's GLOBAL rank, without sorting all N rows (a heap of the
   `offset+k` best visible rows; ranks by counting). Same rows/ranks as a full stable sort, checked by
   `node tools/check_search.mjs` against the previous algorithm on the real vectors.
-- `search({ man, model, i, source, target, k, poolMask })` — the high-level call: handles all **4
-  directions**. img→img uses the model tower; anything with spectrum uses the shared space
-  (`m2_shared` for images, `m2_spec` for spectra); returns `[{poolRow, sim}]`, translating the
-  spectrum gallery back to pool rows.
+- `search({ man, model, i, source, target, k, offset, poolMask, matched })` — the high-level call:
+  handles the **5 directions**. img→img uses the model tower; anything with spectrum uses the shared
+  space (`m2_shared` for images, `m2_spec` for spectra); returns `{total, hits: [{poolRow, sim,
+  rank}]}`, translating the spectrum gallery back to pool rows. With `matched` (the "Same
+  information" comparison) image→image and the joint search rank in the query's filter-set gallery
+  instead (`loadGallery`, `loadJointGallery`, `rankGallery`).
 - `loadSpectrum(oid, dispersers)` — parse a `spectra/<oid>.bin` into blocks `[{disperser, sn50, grade, wave, flux}]`.
 - `bandShard(oid)`, `bandUrl(oid)`, `rgbUrl(oid)` — the image URL helpers (MUST match the render sharding).
 
@@ -149,27 +166,39 @@ float16 is decoded by hand (`halfToFloat`) because browsers have no stable `Floa
 ### `App.jsx` — the whole UI
 State-driven single component. Key pieces:
 - On mount: the manifest, then **what the landing page needs** (oids + `morphology_name`, ~0.9 MB),
-  shown as soon as it arrives; then the rest of the catalog columns **in parallel**; then, in
-  series, the default encoder's tower (57 MB) and the spectrum side (5.5 MB + spectrum map).
+  shown as soon as it arrives; then the rest of the catalog columns **in parallel**; then the
+  spectrum side (5.5 MB + spectrum map). The encoder's tower (57 MB) is fetched only for "Same
+  filters"; with "Same information" each search downloads its filter set's gallery.
   Every download is cached as a promise (`cached` in engine.js), so concurrent requests — a prefetch
   and the search that needs it, or React StrictMode's double effect in `npm run dev` — share one.
-- Choosing a direction prefetches only what it uses: image→image the encoder's tower; image→spectrum
+- Choosing a direction prefetches only what it uses: image→image the encoder's tower (only with
+  "Same filters"); image→spectrum
   the spectra (the query's image row is fetched alone with an HTTP Range request, 512 B, `loadRow`);
   spectrum→image the spectra + the whole image side of the shared space (227 MB, the gallery is
   every galaxy — the one unavoidable large download); joint the spectra + `m2_shared_prism`.
-- Large downloads report progress (`onDownloadProgress`); while a search waits for one, the status
-  reads "Downloading M2 vectors · 23 / 57 MB (40%) — only the first time".
+- Large downloads report progress (`onDownloadProgress`), shown in a fixed panel (`DownloadPanel`)
+  with a progress bar per file.
 - `buildMask()` — turns the filter state into a `Uint8Array` boolean mask over the pool (this is
   what makes filtering exact and instant).
 - `run()` — calls `engine.search(...)` on any change of query/model/direction/filters/k.
-- **Browse grid** when no galaxy is picked; **query detail** (RGB → bands → spectra-per-disperser)
-  + **results grid** when one is. Navigation has a history stack (`pick`/`back`).
+- **Browse grid** when no galaxy is picked (sortable by redshift or stellar mass: `SORTS`,
+  `sortedRows`); **query detail** (RGB → bands → spectra-per-disperser) + **results grid** when one
+  is. Navigation has a history stack (`pick`/`back`) and Home. When the query panel scrolls away, a
+  compact copy (`QueryMini`) stays in the left column.
+- Every list can show images or spectra (`ShowToggle`, `SpecCell`). In the Spectra view the lists
+  hold only galaxies with PRISM (`withPrism`, applied to the list mask and to the neighbours' pool;
+  ranks stay global).
+- `RANGES` defines the range filters (redshift, log M★, log SFR, dust A_V) once, for the mask, the
+  active-filter count and the panel. `InfoTip` is the (!) button with an explanation (Compare,
+  morphology).
 - `BandStrip`, `RgbImg` — small image components with an onError placeholder (for not-yet-rendered
   assets during dev). `Card` — the reusable result/browse card (shows RGB + props + tags).
 
-### `Spectrum.jsx` — one rest-frame spectrum plot (one disperser block)
+### `Spectrum.jsx` — rest-frame spectrum plots
 Pure SVG. The detail view renders one `<Spectrum>` per disperser block. Cuts the line on NaN flux
-(uncovered pixels), draws strong emission lines as rest-frame guides.
+(uncovered pixels), draws strong emission lines as rest-frame guides, and shades the gratings'
+coverage on the PRISM panel (`gratingCoverage`). `SpectrumThumb` is the list thumbnail: PRISM if
+the galaxy has it, a rest-frame wavelength axis, the main lines named, the gratings' coverage.
 
 ### `main.jsx` / `styles.css`
 Entry point; single dark stylesheet (CSS variables at `:root`, `.card`, `.filters`, `.spec`, …).
@@ -178,10 +207,8 @@ Entry point; single dark stylesheet (CSS variables at `:root`, `.card`, `.filter
 
 ## 7. Models and search directions
 
-The public site exposes **two models** (the internal one has a third, `M2-FUS`, deliberately not
-published here):
-- **M1** — image-only tower (DINO on JWST). Image→image only.
-- **M2** — image aligned to NIRSpec **PRISM** (contrastive). Does all four directions.
+The public site exposes **M2**: the image encoder aligned to NIRSpec **PRISM** spectra
+(contrastive). (M1, the image-only model, was served until bundle v3.0.0 and removed on 2026-11-20.)
 
 Search directions (the `search` control), only PRISM galaxies participate on the spectrum side
 (the spectral encoder was trained on PRISM only):
@@ -195,6 +222,14 @@ paper result; measured on the 1,101 test galaxies with PRISM (10 neighbours amon
 `Image→Image` ranks in the tower; the three cross-modal ones rank in the shared projection space
 where an image vector and a spectrum vector are comparable. **Never mix spaces** — ranking a tower
 against a projection means nothing.
+
+**Compare (image→image and the joint search).** Galaxies are observed with different NIRCam filter
+sets, and the image encoder groups galaxies by filter set. "Same information" (default) ranks the
+query against its filter set's gallery: every galaxy whose filters include the query's, encoded with
+only the query's filters, so galaxies observed with more filters can be found too. "Same filters"
+ranks against all galaxies as observed. Measured in the training repo (docs/methods.md,
+"Coverage-matched retrieval with M2"): with 1 to 4 filters the matched neighbours are less similar
+in redshift and mass, and the UI warns for those queries.
 
 ---
 
@@ -229,9 +264,10 @@ Requires `public/data/` and `public/assets/` to be generated (§4). If you re-re
 
 ## 10. How to make common changes (recipes)
 
-- **Add a filter** (e.g. dust `Av`): it's already exported as a column? check `manifest.columns`.
-  If not, add it to `NUM_COLS`/`CAT_COLS` in `export_static_data.py` and re-run. Then load it in
-  `App.jsx` (`NUM`/`CAT`/`BOOL` arrays) and add a control + a clause in `buildMask()`.
+- **Add a range filter**: check that the column is exported (`manifest.columns`); if not, add it to
+  `NUM_COLS`/`CAT_COLS` in `export_static_data.py` and re-run. Then add it to `NUM` (so it loads)
+  and to `RANGES` in `App.jsx`; the mask, the count and the panel follow. Categorical filters still
+  need a control and a clause in `buildMask()`.
 - **Change the detail layout / card look** — only `App.jsx` (the `Card`, the query `detail` block)
   and `styles.css`.
 - **Change the spectrum plot** — `Spectrum.jsx` (one block per call; add/remove emission lines in `LINES`).
@@ -239,7 +275,8 @@ Requires `public/data/` and `public/assets/` to be generated (§4). If you re-re
 - **Re-export everything from a new bundle version** — run the four `tools/` scripts with the new
   `--bundle`/`--cubes`/`--spectra` paths.
 - **Add/remove a model** — it flows from the bundle: edit `SPACE_MAP`/`ENCODERS` in
-  `export_static_data.py`, re-run, and the UI picks up `manifest.encoders` automatically.
+  `export_static_data.py`, re-run, and the UI picks up `manifest.encoders` automatically (the Model
+  selector appears only with more than one).
 
 ---
 
@@ -249,6 +286,10 @@ Requires `public/data/` and `public/assets/` to be generated (§4). If you re-re
 - **`public/data/` + `public/assets/`** (~4.8 GB) → this repo's **GitHub Releases** (2 GB/file, free
   CDN with CORS) or an object store (Cloudflare R2, 10 GB free, free egress). The app fetches them by
   the relative paths, so the base URL is configured once.
+- **`public/galleries/`** (10.9 GB) → a Hugging Face dataset (`dnlmoreno/jwst-explorer-galleries`,
+  CORS and HTTP Range checked). Regenerate the manifest with
+  `--galleries-base https://huggingface.co/datasets/dnlmoreno/jwst-explorer-galleries/resolve/main`.
+  Not uploaded yet.
 - **App** → GitHub Pages (build with `npm run build`, publish `dist/`).
 - **Citable snapshot** → Zenodo (connect the GitHub repo; each Release gets a **DOI**), with the data
   files attached to the same record.

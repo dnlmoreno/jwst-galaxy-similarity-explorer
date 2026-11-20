@@ -1,27 +1,30 @@
 # JWST Galaxy Similarity Explorer
 
-Static, serverless, **self-contained** public explorer for the paper: embeddings for 442,995
-JWST galaxies, client-side similarity retrieval (image↔spectrum) and exploration of their
-morphological, physical and spectroscopic properties. Runs entirely in the browser.
+Static public explorer for the paper's M2 model: 442,995 JWST galaxies placed in a learned
+representation space, with similarity search by image, by spectrum, across modalities
+(image→spectrum, spectrum→image) and by both combined, plus filters, sorting and per-galaxy
+images and spectra. The search runs in the browser on precomputed vectors; there is no server.
 
-## Everything lives in THIS repo — no external service, no dependency on another folder
-- **Code** → git (this repo, a few MB).
-- **Heavy assets** (float16 embeddings, per-band cutout atlases, spectra) → **this repo's own
-  GitHub Releases** (up to 2 GB/file, free CDN with CORS). The paper's citable release.
-- **App** → GitHub Pages (this repo); it fetches the assets from this repo's Releases.
+## Where things live
+- **Code** → this git repo.
+- **Generated payload** (gitignored, ~4.8 GB): `public/data/` (vectors and catalog columns, 306 MiB)
+  and `public/assets/` (RGB composites 612 MiB, band strips 3.66 GiB, spectra 210 MiB).
+- **Filter-set galleries** (gitignored, 10.9 GB): `public/galleries/`, one gallery per NIRCam
+  filter combination (173), for the "Same information" comparison; meant to be served from a
+  Hugging Face dataset.
+- **App** → a static build (`npm run build` → `dist/`).
 
-Nothing depends on another folder at runtime. The tools READ ONCE the bundle that the training repo
-(`jwst-multimodal-galaxies`, `scripts/export_explorer.py`) writes with the paper's M1 and M2, to
-generate `public/` (a one-time bridge).
-
-## Data payload
-`python tools/export_static_data.py` → `public/data/`: vectors as float16 (99.88% top-20 retrieval
-fidelity at half size — measured; int8 rejected at 90.75%), catalog as columnar typed binaries,
-oids, manifest. Images are packed into atlases (few big files, servable from Releases) instead of
-443k individual files.
+The tools read once the bundle that the training repo writes
+(`jwst-multimodal-galaxies`, `scripts/export_explorer.py`, bundle v1.0.0) and generate `public/`;
+the site does not depend on that repo at runtime.
 
 ## Layout
-    tools/export_static_data.py   reads the training repo's bundle (read-only) → public/data
-    tools/render_atlases.py       reads cubes.h5 → per-band cutout atlases            [next]
-    src/                          the browser app (client-side similarity + filters)  [next]
-    public/data/                  generated payload (gitignored; published via Releases)
+    tools/export_static_data.py   bundle → public/data (vectors float16, catalog columns, manifest) and public/galleries
+    tools/render_rgb.py           cubes.h5 → public/assets/rgb (RGB composite per galaxy)
+    tools/render_bands.py         cubes.h5 → public/assets/bands (8-band strip per galaxy)
+    tools/export_spectra_static.py  spectra.h5 → public/assets/spectra (packed spectrum per galaxy)
+    tools/check_search.mjs        checks the ranking against a full sort on the real vectors
+    tools/check_galleries.mjs     checks the filter-set galleries (membership, ranking, full-set match)
+    src/                          the browser app (engine.js: data + search; App.jsx: the UI)
+
+See `ARCHITECTURE.md` for how it works and where to change things.

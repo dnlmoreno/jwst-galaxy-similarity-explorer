@@ -19,9 +19,9 @@ export const PROJECT = {
     + 'labels using paired JWST imaging and NIRSpec spectroscopy from the DAWN JWST Archive. The '
     + 'trained image encoder is then applied to the wider imaging catalog, placing {n} galaxies '
     + 'in a {dim}-dimensional latent space. Select a galaxy to retrieve its nearest observational '
-    + 'analogues, ranked by embedding similarity — entirely client-side, with no backend. Results '
-    + 'can be filtered by redshift, stellar mass, star formation rate and the availability of '
-    + 'NIRSpec spectroscopy.',
+    + 'analogues, ranked by embedding similarity, and view them as images or as spectra. Results '
+    + 'can be filtered by redshift, stellar mass, star formation rate, dust attenuation, field, '
+    + 'morphology and the availability of NIRSpec spectroscopy.',
 }
 
 /** `affil` indexa INSTITUTIONS por `id`. */
