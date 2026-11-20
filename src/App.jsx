@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { bandUrl, loadColumn, loadManifest, loadOids, loadSpecMap, loadSpectraIndex, loadSpectrum, onDownloadProgress, prefetchTower, rgbUrl, search } from './engine'
-import Spectrum from './Spectrum'
+import Spectrum, { SpectrumThumb, gratingCoverage as coverageOf } from './Spectrum'
 import BrandMark from './BrandMark'
 import Landing from './Landing'
 import About from './About'
@@ -84,12 +84,42 @@ function BandStrip({ oid, bandsAll, mask, big }) {
 
 // Controles de paginación reutilizables (exploración Y resultados de similitud) — mismo look, mismo
 // comportamiento; solo cambian `page`/`setPage`/`totalPages` y la etiqueta de rango.
-function Pager({ page, setPage, totalPages, rangeLabel, bottom }) {
+// `anchor`: la grilla de esa lista; al cambiar de página se lleva su comienzo (la primera galaxia de
+// la página nueva) a la parte de arriba de la pantalla, también desde el paginador de abajo.
+function Pager({ page, setPage, totalPages, rangeLabel, bottom, anchor }) {
+  const go = (next) => {
+    setPage(next)
+    anchor?.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   return (
     <div className={`pager ${bottom ? 'bottom' : ''}`}>
-      <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page <= 0} aria-label="Previous page">‹</button>
+      <button onClick={() => go(Math.max(0, page - 1))} disabled={page <= 0} aria-label="Previous page">‹</button>
       <span>{rangeLabel}</span>
-      <button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1} aria-label="Next page">›</button>
+      <button onClick={() => go(Math.min(totalPages - 1, page + 1))} disabled={page >= totalPages - 1} aria-label="Next page">›</button>
+    </div>
+  )
+}
+
+// Descargas grandes en curso (vectores; engine.onDownloadProgress), en un panel fijo abajo al
+// centro, visible desde cualquier parte de la página: qué se baja, barra de progreso, MB y %.
+function DownloadPanel({ downloads }) {
+  if (!downloads.length) return null
+  return (
+    <div className="dl-panel" role="status" aria-live="polite">
+      <div className="dl-head"><span className="spinner" aria-hidden="true" />Downloading search data</div>
+      {downloads.map((dl) => {
+        const pct = dl.total ? Math.round(100 * dl.loaded / dl.total) : 0
+        return (
+          <div key={dl.name} className="dl-item">
+            <div className="dl-row">
+              <span>{DL_LABEL[dl.name] || dl.name}</span>
+              <span className="dl-num">{(dl.loaded / 1e6).toFixed(0)} / {(dl.total / 1e6).toFixed(0)} MB · {pct}%</span>
+            </div>
+            <div className="dl-bar"><i style={{ width: `${pct}%` }} /></div>
+          </div>
+        )
+      })}
+      <div className="dl-note">Only the first time: later searches reuse it and are instant.</div>
     </div>
   )
 }
@@ -105,6 +135,97 @@ function ListHead({ title, children, pager }) {
       </div>
       {pager}
     </div>
+  )
+}
+
+// Espectro de una galaxia en la grilla (modo "Spectra"): se pide su .bin recién cuando la tarjeta
+// entra en pantalla (una página son hasta 100 galaxias, ~18 KB cada una).
+function SpecCell({ oid, hasSpec, dispersers }) {
+  const ref = useRef(null)
+  const [visible, setVisible] = useState(false)
+  const [blocks, setBlocks] = useState(undefined)   // undefined: cargando · null: no se pudo leer
+  useEffect(() => {
+    if (!hasSpec || visible || !ref.current) return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true) }, { rootMargin: '300px' })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [hasSpec, visible])
+  useEffect(() => {
+    if (!hasSpec || !visible) return
+    let alive = true
+    setBlocks(undefined)
+    loadSpectrum(oid, dispersers).then((b) => alive && setBlocks(b))
+      .catch((e) => { console.error(`spectrum of ${oid}:`, e); if (alive) setBlocks(null) })
+    return () => { alive = false }
+  }, [oid, hasSpec, visible, dispersers])
+  return (
+    <div ref={ref} className="spec-cell">
+      {!hasSpec ? <span>No spectrum</span>
+        : blocks === undefined ? <span>Loading…</span>
+        : (blocks && <SpectrumThumb blocks={blocks} />) || <span>Spectrum unavailable</span>}
+    </div>
+  )
+}
+
+// Images | Spectra: qué muestran las tarjetas de una lista (la misma elección para todas las listas).
+function ShowToggle({ show, setShow }) {
+  return (
+    <div className="show-row">
+      <span>Show</span>
+      <div className="seg" role="radiogroup" aria-label="Show">
+        {[['images', 'Images'], ['spectra', 'Spectra']].map(([v, label]) => (
+          <button key={v} role="radio" aria-checked={show === v} className={show === v ? 'on' : ''} onClick={() => setShow(v)}>{label}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// La galaxia elegida en compacto, en la columna izquierda, mientras su panel está fuera de pantalla
+// (más abajo, entre los vecinos): imagen, datos, bandas y espectro. Clic en la imagen: volver arriba.
+function QueryMini({ Q, bandsAll, mask, spectrum }) {
+  return (
+    <div className="query-mini">
+      <div className="qm-title">Query galaxy</div>
+      <button className="qm-img" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="Back to the query galaxy">
+        <RgbImg oid={Q.oid} />
+      </button>
+      <code>RA {Q.ra.toFixed(5)} · Dec {Q.dec.toFixed(5)}</code>
+      <dl className="qm-stats">
+        <div><dt>Redshift</dt><dd>{fmt(Q.z)}</dd></div>
+        <div><dt>Log M★</dt><dd>{fmt(Q.m)}</dd></div>
+        <div><dt>Log SFR</dt><dd>{fmt(Q.sfr)}</dd></div>
+        <div><dt>Field</dt><dd>{Q.field}</dd></div>
+      </dl>
+      {(Q.morph || Q.prism || Q.gratings) && (
+        <div className="query-tags">
+          {Q.morph && <span className="tag neutral">{Q.morph}</span>}
+          {Q.prism && <span className="tag prism">PRISM</span>}
+          {Q.gratings && <span className="tag gratings">Gratings</span>}
+        </div>
+      )}
+      <BandStrip oid={Q.oid} bandsAll={bandsAll} mask={mask} big />
+      {Q.spec && spectrum && <div className="qm-spec"><SpectrumThumb blocks={spectrum} /></div>}
+    </div>
+  )
+}
+
+// Botón (!) que abre una explicación al apretarlo; se cierra con otro clic, Escape o un clic fuera.
+function InfoTip({ label, children }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [open])
+  return (
+    <span className="infotip" ref={ref}>
+      <button className={`info-btn ${open ? 'open' : ''}`} aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>!</button>
+      {open && <div className="tip" role="dialog" aria-label={label}>{children}</div>}
+    </span>
   )
 }
 
@@ -143,6 +264,14 @@ export default function App() {
   const [spectrum, setSpectrum] = useState(null)
   const [page, setPage] = useState(0)
   const [resultsPage, setResultsPage] = useState(0)
+  // Qué muestran las tarjetas (images | spectra): una elección para las listas del catálogo (Browse
+  // y por coordenadas) y otra para los vecinos, cada una con su valor según la dirección de búsqueda.
+  const [listShow, setListShow] = useState('images')
+  const [resultsShow, setResultsShow] = useState('images')
+  // El panel de la galaxia elegida quedó arriba, fuera de pantalla: se muestra en compacto a la izquierda.
+  const queryRef = useRef(null)
+  const browseGridRef = useRef(null), coordGridRef = useRef(null), resultsGridRef = useRef(null)
+  const [queryOut, setQueryOut] = useState(false)
   const set = (key, v) => setFlt((p) => ({ ...p, [key]: v }))
 
   useEffect(() => {
@@ -196,14 +325,7 @@ export default function App() {
 
   // Cobertura λ (rango real, sin padding) de cada grating de la galaxia — se sombrea sobre el
   // panel de PRISM para mostrar dónde cae cada zoom de alta resolución dentro del overview.
-  const gratingCoverage = useMemo(() => {
-    if (!spectrum) return []
-    return spectrum.filter((bl) => bl.disperser !== 'PRISM' && bl.wave.length).map((bl) => {
-      let xmin = Infinity, xmax = -Infinity
-      for (const w of bl.wave) { if (w < xmin) xmin = w; if (w > xmax) xmax = w }
-      return { disperser: bl.disperser, xmin, xmax }
-    })
-  }, [spectrum])
+  const gratingCoverage = useMemo(() => coverageOf(spectrum), [spectrum])
 
   const [source, target] = direction.split(':')
   // Solo imagen→imagen y la conjunta comparan imágenes entre sí: ahí aplica "Same information".
@@ -213,6 +335,11 @@ export default function App() {
   const fewFilters = compare === 'matched' && imagesCompared && queryBands && queryBands.length <= FEW_FILTERS
   const encCanCross = !!man?.cross_modal?.[model]
   useEffect(() => { if (!encCanCross && direction !== 'image:image') setDirection('image:image') }, [encCanCross, direction])
+  // Una búsqueda que parte de un espectro (espectro→…, conjunta) muestra el catálogo como espectros
+  // (la galaxia a elegir debe tener PRISM); una que llega a espectros muestra los vecinos como
+  // espectros, de nuevo con cada galaxia elegida. "Show" cambia ambas después.
+  useEffect(() => { setListShow(source === 'image' ? 'images' : 'spectra') }, [source])
+  useEffect(() => { setResultsShow(target === 'spectrum' ? 'spectra' : 'images') }, [target, query])
   // Precarga al ELEGIR (antes de la búsqueda) solo lo que esa dirección va a usar:
   //   imagen→imagen      la torre del encoder (57 MB)
   //   imagen→espectro    los espectros (5,5 MB); de la imagen basta la fila de la query (Range, 512 B)
@@ -253,17 +380,37 @@ export default function App() {
     return mask
   }, [cols, flt])
 
+  // Mostrando espectros, solo galaxias con PRISM: el modelo se entrenó y trabaja solo con PRISM
+  // (usuario, 2026-11-20; antes las listas aceptaban también las que solo tienen gratings). Se
+  // aplica a las listas del catálogo y al pool de vecinos sin tocar `buildMask` (los filtros); el
+  // rank de los vecinos sigue siendo el del ranking completo sin filtrar (engine.rankPage).
+  const withPrism = useCallback((mask) => {
+    const need = cols.is_prism.data, N = need.length
+    const out = mask || new Uint8Array(N).fill(1)
+    for (let i = 0; i < N; i++) if (!need[i]) out[i] = 0
+    return out
+  }, [cols])
+  const listMask = useCallback(() => {
+    const mask = buildMask()
+    return listShow === 'spectra' && cols ? withPrism(mask) : mask
+  }, [buildMask, listShow, cols, withPrism])
+  // Las búsquedas hacia espectros o la conjunta ya devuelven solo galaxias con PRISM.
+  const resultsMask = useCallback(() => {
+    const mask = buildMask()
+    return resultsShow === 'spectra' && target === 'image' && cols ? withPrism(mask) : mask
+  }, [buildMask, resultsShow, target, cols, withPrism])
+
   // Grilla para EXPLORAR sin haber elegido query: pagina el catálogo COMPLETO (o el subconjunto que
   // pasa los filtros), en orden — no solo una muestra aleatoria, para poder recorrerlo entero.
   // Sin filtro activo, `filteredIdx` es null (evita construir un array de 405k en cada render).
   const filteredIdx = useMemo(() => {
     if (!cols) return null
-    const mask = buildMask()
+    const mask = listMask()
     if (!mask) return null
     const N = cols.redshift.data.length, out = []
     for (let i = 0; i < N; i++) if (mask[i]) out.push(i)
     return out
-  }, [cols, buildMask])
+  }, [cols, listMask])
   const totalCount = filteredIdx ? filteredIdx.length : (cols ? cols.redshift.data.length : 0)
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   useEffect(() => { setPage(0) }, [filteredIdx])
@@ -299,7 +446,7 @@ export default function App() {
   }, [coordQuery, cols])
   const coordDisplay = useMemo(() => {
     if (!coordRank) return null
-    const mask = buildMask()
+    const mask = listMask()
     const start = coordPage * PAGE_SIZE
     const hits = []
     let total = 0
@@ -312,23 +459,23 @@ export default function App() {
       total++
     }
     return { hits, total }
-  }, [coordRank, buildMask, coordPage])
+  }, [coordRank, listMask, coordPage])
   // Nuevas coordenadas o filtro → vuelve a la página 1 de la lista por cercanía (mismo patrón de
   // "ajustar durante el render" que la búsqueda de similitud, ver más abajo).
-  const coordIdRef = useRef({ coordQuery, buildMask })
-  if (coordIdRef.current.coordQuery !== coordQuery || coordIdRef.current.buildMask !== buildMask) {
-    coordIdRef.current = { coordQuery, buildMask }
+  const coordIdRef = useRef({ coordQuery, listMask })
+  if (coordIdRef.current.coordQuery !== coordQuery || coordIdRef.current.listMask !== listMask) {
+    coordIdRef.current = { coordQuery, listMask }
     if (coordPage !== 0) setCoordPage(0)
   }
 
   // Nueva galaxia, modelo, dirección o filtro → es una búsqueda distinta, vuelve a la página 1 de
   // resultados. Se ajusta DURANTE el render (no en un efecto aparte) para que no haya un frame con
   // la página vieja y el contexto nuevo a la vez (ver "adjusting state during render" de React).
-  const searchIdRef = useRef({ query, model, direction, compare, buildMask })
+  const searchIdRef = useRef({ query, model, direction, compare, resultsMask })
   if (searchIdRef.current.query !== query || searchIdRef.current.model !== model ||
       searchIdRef.current.direction !== direction || searchIdRef.current.compare !== compare ||
-      searchIdRef.current.buildMask !== buildMask) {
-    searchIdRef.current = { query, model, direction, compare, buildMask }
+      searchIdRef.current.resultsMask !== resultsMask) {
+    searchIdRef.current = { query, model, direction, compare, resultsMask }
     if (resultsPage !== 0) setResultsPage(0)
   }
 
@@ -341,14 +488,14 @@ export default function App() {
       const t0 = performance.now()
       const res = await search({
         man, model, i: query, source: src, target: tgt,
-        k: PAGE_SIZE, offset: resultsPage * PAGE_SIZE, poolMask: buildMask(),
+        k: PAGE_SIZE, offset: resultsPage * PAGE_SIZE, poolMask: resultsMask(),
         matched: compare === 'matched',
       })
       const ms = Math.round(performance.now() - t0)
       if (res == null) { setResults(null); setErr('This galaxy has no PRISM spectrum — pick another or change the direction') }
       else setResults({ ...res, ms, model, source: src, target: tgt, matched: compare === 'matched' && imagesCompared })
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
-  }, [query, man, model, direction, compare, imagesCompared, buildMask, resultsPage])
+  }, [query, man, model, direction, compare, imagesCompared, resultsMask, resultsPage])
   useEffect(() => { run() }, [run])
 
   // Navegación: `pick` apila la query actual (incluido `null` = "estaba en la grilla de explorar")
@@ -364,6 +511,15 @@ export default function App() {
   // galaxia está al principio de la página y los resultados debajo, así que sin esto la nueva galaxia
   // quedaba fuera de la pantalla.
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }) }, [query])
+  useEffect(() => {
+    const el = queryRef.current
+    if (!el) { setQueryOut(false); return }
+    // fuera de pantalla POR ARRIBA (ya se bajó más allá de él); 70 px = la barra superior fija
+    const io = new IntersectionObserver(([e]) => setQueryOut(!e.isIntersecting && e.boundingClientRect.bottom < 70),
+      { rootMargin: '-70px 0px 0px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [query, cols])
   const pickFind = () => { const s = find.trim().toLowerCase(); if (!s) return; const hit = oids.findIndex((o) => o.toLowerCase().includes(s)); if (hit >= 0) pick(hit) }
   const random = () => pick(Math.floor(Math.random() * oids.length))
   // Búsqueda por coordenadas: NO elige una galaxia por sí sola — muestra la lista completa del
@@ -385,6 +541,7 @@ export default function App() {
     ra: cols.ra.data[r], dec: cols.dec.data[r],
   })
   const Q = query != null && cols ? row(query) : null
+
   const specTarget = results?.target === 'spectrum'
   const jointTarget = results?.target === 'joint'
   const RANGE = (a, b, lbl) => (
@@ -398,12 +555,12 @@ export default function App() {
   // no su posición en la lista filtrada. Si el filtro deja fuera al rank #1, el que aparece arriba
   // puede mostrar "#7": es su rank real, no se renumera a 1. En exploración no hay referencia, así
   // que no se pasan ni `rank` ni `sim`/`arcsec` (no se muestran).
-  const Card = (poolRow, sim, rank, arcsec) => {
+  const Card = (poolRow, sim, rank, arcsec, asSpectrum) => {
     const r = row(poolRow)
     return (
       <button key={poolRow} className="card" onClick={() => pick(poolRow)}>
         {rank != null && <span className="rank">#{rank}</span>}
-        <RgbImg oid={r.oid} />
+        {asSpectrum ? <SpecCell oid={r.oid} hasSpec={r.spec} dispersers={dispersers} /> : <RgbImg oid={r.oid} />}
         {sim != null && <div className="sim"><small>Sim</small> {sim.toFixed(3)}{specTarget && <em> Spec</em>}{jointTarget && <em> Img+Spec</em>}</div>}
         {arcsec != null && <div className="sim">{arcsec < 10 ? arcsec.toFixed(2) : arcsec.toFixed(0)}″ away</div>}
         <div className="props-list">
@@ -437,6 +594,7 @@ export default function App() {
         <button className="ghost about-btn" onClick={() => setShowAbout(true)}>About</button>
       </header>
       {showAbout && <About man={man} onClose={() => setShowAbout(false)} />}
+      <DownloadPanel downloads={downloads} />
 
       {/* Dos grupos: CÓMO se busca (dirección y comparación) y CÓMO se llega a una galaxia
           (coordenadas, oid, al azar). Back/Home van sobre el contenido, que es lo que navegan. */}
@@ -453,7 +611,7 @@ export default function App() {
                 {DIRECTIONS.map((d) => <option key={d.v} value={d.v} disabled={d.v !== 'image:image' && !encCanCross}>{d.label}</option>)}
               </select>
             </label>
-            <div className="ctl" title="Same information: every galaxy is compared using only the NIRCam filters the query has, so galaxies observed with more filters can be found too. Same filters: galaxies as observed; neighbours tend to share the query's filters. Applies to searches that compare images.">
+            <div className="ctl">
               <span>Compare</span>
               <div className={`seg ${imagesCompared ? '' : 'off'}`} role="radiogroup" aria-label="Compare">
                 {COMPARE.map((c) => (
@@ -461,6 +619,13 @@ export default function App() {
                           disabled={!imagesCompared} onClick={() => setCompare(c.v)}>{c.label}</button>
                 ))}
               </div>
+              {/* Botones apagados sin explicación parecían rotos (usuario, 2026-11-20): el (!) explica
+                  las dos opciones y, cuando no aplican, por qué. */}
+              <InfoTip label="About Compare">
+                {!imagesCompared && <p className="tip-warn">Not used in this search. Compare applies only to Image → Image and Image + Spectrum, the searches that compare images with each other.</p>}
+                <p><b>Same information:</b> every galaxy is compared using only the NIRCam filters the query has, so galaxies observed with more filters can be found too.</p>
+                <p><b>Same filters:</b> galaxies are compared as observed; neighbours tend to share the query's filters.</p>
+              </InfoTip>
             </div>
           </div>
           <div className="bar-group locate">
@@ -480,6 +645,8 @@ export default function App() {
 
       {man && (
         <div className="main">
+          <div className="side">
+          {Q && queryOut && <QueryMini Q={Q} bandsAll={man.bands_all} mask={cols.bands_mask.data[query]} spectrum={spectrum} />}
           <aside className="filters">
             <div className="fhead">Filters {nActive > 0 && <span className="badge">{nActive}</span>}
               {nActive > 0 && <button className="clear" onClick={() => setFlt(EMPTY)}>Clear</button>}</div>
@@ -500,16 +667,21 @@ export default function App() {
               onChange={(e) => set('hasSpec', e.target.checked)} /> Has spectrum</label>
             {flt.morph && <div className="fnote">Morphology only in EGS (17,026 gal.)</div>}
           </aside>
+          </div>
 
           <section className="content">
             {(history.length > 0 || query != null || coordQuery) && (
               <div className="nav-row">
-                {history.length > 0 && <button className="ghost" onClick={back}>← Back</button>}
-                {(query != null || coordQuery) && <button className="ghost" onClick={home} title="Back to browsing, with no galaxy selected">⌂ Home</button>}
+                {history.length > 0 && <button className="nav-btn" onClick={back} title="Previous galaxy">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  Back</button>}
+                {(query != null || coordQuery) && <button className="nav-btn" onClick={home} title="Back to browsing, with no galaxy selected">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3v-3.5h2V13h3V6.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  Home</button>}
               </div>
             )}
             {Q && (
-              <div className="query">
+              <div className="query" ref={queryRef}>
                 <div className="query-head">
                   <div className="query-title">
                     <span className="eyebrow">Query galaxy</span>
@@ -586,12 +758,13 @@ export default function App() {
               return (
                 <>
                   <ListHead title="Nearest by position"
-                            pager={<Pager page={coordPage} setPage={setCoordPage} totalPages={coordTotalPages} rangeLabel={rangeLabel} />}>
+                            pager={<Pager page={coordPage} setPage={setCoordPage} totalPages={coordTotalPages} rangeLabel={rangeLabel} anchor={coordGridRef} />}>
                     RA {coordQuery.ra.toFixed(5)} · Dec {coordQuery.dec.toFixed(5)}, closest first ·{' '}
                     <button className="linkish" onClick={() => setCoordQuery(null)}>Back to browsing</button>
                   </ListHead>
-                  <div className="grid">{coordDisplay.hits.map((h) => Card(h.row, null, h.rank, h.arcsec))}</div>
-                  <Pager page={coordPage} setPage={setCoordPage} totalPages={coordTotalPages} bottom rangeLabel={rangeLabel} />
+                  <ShowToggle show={listShow} setShow={setListShow} />
+                  <div ref={coordGridRef} className={`grid ${listShow}`}>{coordDisplay.hits.map((h) => Card(h.row, null, h.rank, h.arcsec, listShow === 'spectra'))}</div>
+                  <Pager page={coordPage} setPage={setCoordPage} totalPages={coordTotalPages} bottom rangeLabel={rangeLabel} anchor={coordGridRef} />
                 </>
               )
             })()}
@@ -599,34 +772,36 @@ export default function App() {
             {!Q && !coordQuery && (
               <>
                 <ListHead title="Browse the catalog"
-                          pager={<Pager page={page} setPage={setPage} totalPages={totalPages}
+                          pager={<Pager page={page} setPage={setPage} totalPages={totalPages} anchor={browseGridRef}
                                         rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />}>
                   Click a galaxy to see its nearest neighbours, or search by RA/Dec ·{' '}
                   <button className="linkish" onClick={() => setPage(Math.floor(Math.random() * totalPages))}>Shuffle</button>
                 </ListHead>
-                <div className="grid">{browse.map((r) => Card(r, null))}</div>
-                <Pager page={page} setPage={setPage} totalPages={totalPages} bottom
+                <ShowToggle show={listShow} setShow={setListShow} />
+                {listShow === 'spectra' && <div className="list-note">Showing only galaxies with a NIRSpec PRISM spectrum, the spectra the model was trained on.</div>}
+                <div ref={browseGridRef} className={`grid ${listShow}`}>{browse.map((r) => Card(r, null, null, null, listShow === 'spectra'))}</div>
+                <Pager page={page} setPage={setPage} totalPages={totalPages} bottom anchor={browseGridRef}
                        rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />
               </>
             )}
             {err && <div className="err">{err}</div>}
-            {busy && <div className="callout info"><span className="spinner" aria-hidden="true" />{downloads.length
-              ? 'Downloading ' + downloads.map((dl) => `${DL_LABEL[dl.name] || dl.name} · ${(dl.loaded / 1e6).toFixed(0)} / ${(dl.total / 1e6).toFixed(0)} MB (${Math.round(100 * dl.loaded / dl.total)}%)`).join(' · ') + ' — only the first time'
-              : 'Searching…'}</div>}
+            {busy && <div className="callout info searching"><span className="spinner" aria-hidden="true" />
+              {downloads.length ? 'Preparing the search: downloading its data (progress below)…' : 'Searching…'}</div>}
             {results && cols && !err && (() => {
               const resultsTotalPages = Math.max(1, Math.ceil(results.total / PAGE_SIZE))
               const rangeLabel = `${(resultsPage * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((resultsPage + 1) * PAGE_SIZE, results.total).toLocaleString('en')} of ${results.total.toLocaleString('en')}`
               return (
                 <>
                   <ListHead title={`Nearest ${specTarget ? 'spectra' : jointTarget ? 'galaxies by image + spectrum' : 'images'}`}
-                            pager={<Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} rangeLabel={rangeLabel} />}>
+                            pager={<Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} rangeLabel={rangeLabel} anchor={resultsGridRef} />}>
                     {jointTarget && 'PRISM galaxies; mean of both in the shared space · '}
                     {ENC_LABEL[results.model]} · {DIRECTIONS.find((d) => d.v === `${results.source}:${results.target}`)?.label}
                     {results.matched ? ` · compared with ${queryBands?.length ?? '?'} filter${queryBands?.length === 1 ? '' : 's'}` : ''} · {results.ms} ms in your browser
                   </ListHead>
                   {fewFilters && results.matched && <div className="callout warn">This galaxy has only {queryBands.length} NIRCam filter{queryBands.length === 1 ? '' : 's'} ({queryBands.join(', ')}): with so little information its neighbours are less similar in redshift and mass.</div>}
-                  <div className="grid">{results.hits.map((h) => Card(h.poolRow, h.sim, h.rank))}</div>
-                  <Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} bottom rangeLabel={rangeLabel} />
+                  <ShowToggle show={resultsShow} setShow={setResultsShow} />
+                  <div ref={resultsGridRef} className={`grid ${resultsShow}`}>{results.hits.map((h) => Card(h.poolRow, h.sim, h.rank, null, resultsShow === 'spectra'))}</div>
+                  <Pager page={resultsPage} setPage={setResultsPage} totalPages={resultsTotalPages} bottom rangeLabel={rangeLabel} anchor={resultsGridRef} />
                 </>
               )
             })()}

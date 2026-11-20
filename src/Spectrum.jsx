@@ -24,6 +24,105 @@ const LINES = [
 // visual — las marcas del eje siguen mostrando el rango real de datos, no el margen.
 // `coverage` (solo se pasa al bloque PRISM): [{disperser, xmin, xmax}, ...] de los gratings de la
 // misma galaxia — se sombrea sobre el overview de PRISM para mostrar dónde cae cada zoom.
+// Rango vertical: percentil 1–99 (robusto a un pico raro dominando la escala) más un 12 % de margen.
+// Probamos la versión sin recorte (mín/máx real) y un solo pixel extremo aplastaba el resto del
+// espectro contra el piso del gráfico. `fs`: los flujos finitos (se ordena en el lugar).
+function robustRange(fs) {
+  fs.sort((a, b) => a - b)
+  const lo = fs[Math.floor(fs.length * 0.01)], hi = fs[Math.floor(fs.length * 0.99)]
+  const pad = (hi - lo) * 0.12 || 1
+  return [lo - pad, hi + pad]
+}
+
+// Cobertura λ (rango real, sin padding) de cada grating de la galaxia: se sombrea sobre el PRISM
+// (panel grande y miniatura) para mostrar dónde cae cada zoom de alta resolución.
+export function gratingCoverage(blocks) {
+  return (blocks || []).filter((bl) => bl.disperser !== 'PRISM' && bl.wave.length).map((bl) => {
+    let xmin = Infinity, xmax = -Infinity
+    for (const w of bl.wave) { if (w < xmin) xmin = w; if (w > xmax) xmax = w }
+    return { disperser: bl.disperser, xmin, xmax }
+  })
+}
+
+// Bloque a mostrar en una miniatura: PRISM si la galaxia lo tiene (cubre todo el rango); si no, el
+// primer grating.
+function thumbBlock(blocks) {
+  return blocks.find((b) => b.disperser === 'PRISM' && b.wave.length) || blocks.find((b) => b.wave.length) || null
+}
+
+// Miniatura de un espectro para las grillas (modo "Spectra"): la curva con un eje de λ rest-frame
+// (extremos y centro, en Å, como el panel grande), las líneas más fuertes (THUMB_LINES; todas las de
+// LINES saturaban la miniatura) con su nombre, y sobre el PRISM la cobertura de los gratings de la
+// galaxia sombreada. Escala vertical propia de cada miniatura. Devuelve null si no hay qué dibujar.
+// En orden de prioridad para la etiqueta: si dos chocan, se nombra la primera.
+const THUMB_LINES = ['Hα', '[O III]', 'Lyα', 'Paα', '[O II]', 'Hβ']
+const TW = 400, TH = 190, TM = { t: 28, r: 8, b: 20, l: 8 }
+export function SpectrumThumb({ blocks }) {
+  const block = thumbBlock(blocks || [])
+  if (!block) return null
+  const fs = []
+  let xmin = Infinity, xmax = -Infinity
+  for (let i = 0; i < block.wave.length; i++) {
+    const w = block.wave[i]; if (w < xmin) xmin = w; if (w > xmax) xmax = w
+    if (Number.isFinite(block.flux[i])) fs.push(block.flux[i])
+  }
+  if (!fs.length) return null
+  const [ymin, ymax] = robustRange(fs)
+  const x0 = TM.l, x1 = TW - TM.r, y0 = TM.t, y1 = TH - TM.b
+  const xs = (w) => x0 + ((w - xmin) / (xmax - xmin || 1)) * (x1 - x0)
+  const ys = (f) => Math.min(y1, Math.max(y0, y1 - ((f - ymin) / (ymax - ymin || 1)) * (y1 - y0)))
+  const segs = []; let cur = []
+  for (let i = 0; i < block.wave.length; i++) {
+    const f = block.flux[i]
+    if (Number.isFinite(f)) cur.push(`${xs(block.wave[i]).toFixed(1)},${ys(f).toFixed(1)}`)
+    else { if (cur.length > 1) segs.push(cur); cur = [] }
+  }
+  if (cur.length > 1) segs.push(cur)
+  // Etiquetas de líneas en dos filas, por prioridad (THUMB_LINES): cada una va a la primera fila
+  // donde queda a 40 px o más de las ya puestas en esa fila; si no cabe en ninguna, se dibuja la
+  // línea sin nombre.
+  const placed = [[], []]
+  const lines = THUMB_LINES.map((name) => LINES.find(([, n]) => n === name))
+    .filter(([w]) => w >= xmin && w <= xmax).map(([w, name]) => {
+      const x = xs(w)
+      const row = [0, 1].find((r) => placed[r].every((px) => Math.abs(px - x) >= 40))
+      if (row != null) placed[row].push(x)
+      return { x, name, row: row ?? null }
+    })
+  const cov = block.disperser === 'PRISM' ? gratingCoverage(blocks)
+    .map((c) => ({ ...c, lo: Math.max(c.xmin, xmin), hi: Math.min(c.xmax, xmax) })).filter((c) => c.hi > c.lo) : []
+  const color = COLORS[block.disperser] || '#9a92ad'
+  const anchor = (x) => (x < x0 + 18 ? 'start' : x > x1 - 18 ? 'end' : 'middle')
+  return (
+    <svg className="spec-thumb" viewBox={`0 0 ${TW} ${TH}`} role="img" aria-label={`${block.disperser} spectrum`}>
+      {/* una galaxia puede tener dos extracciones del mismo grating: la clave lleva el índice */}
+      {cov.map((c, i) => (
+        <rect key={`${c.disperser}-${i}`} x={xs(c.lo)} y={y0} width={xs(c.hi) - xs(c.lo)} height={y1 - y0}
+              fill={COLORS[c.disperser] || '#9a92ad'} opacity="0.15" />
+      ))}
+      {lines.map((L) => (
+        <g key={L.name}>
+          <line x1={L.x} y1={y0 - 3} x2={L.x} y2={y1} stroke="var(--ink3)" strokeWidth="0.8" strokeDasharray="2 3" opacity="0.6" />
+          {L.row != null && <text x={L.x} y={L.row ? 23 : 12} fill="var(--ink2)" fontSize="10.5" textAnchor={anchor(L.x)}>{L.name}</text>}
+        </g>
+      ))}
+      <line x1={x0} y1={y1} x2={x1} y2={y1} stroke="var(--border)" />
+      {[xmin, (xmin + xmax) / 2, xmax].map((t, i) => (
+        <text key={i} x={xs(t)} y={TH - 5} fill="var(--ink3)" fontSize="10.5" textAnchor={['start', 'middle', 'end'][i]}>
+          {Math.round(t)}{i === 2 ? ' Å' : ''}
+        </text>
+      ))}
+      {segs.map((sg, si) => (
+        <polyline key={si} points={sg.join(' ')} fill="none" stroke={color} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+      {cov.map((c, i) => (
+        <text key={`${c.disperser}-${i}-l`} x={(xs(c.lo) + xs(c.hi)) / 2} y={y1 - 4} fill={COLORS[c.disperser] || '#9a92ad'}
+              fontSize="9.5" textAnchor="middle">{c.disperser}</text>
+      ))}
+    </svg>
+  )
+}
+
 export default function Spectrum({ block, coverage }) {
   const bl = block
   if (!bl || !bl.wave.length) return null
@@ -34,12 +133,7 @@ export default function Spectrum({ block, coverage }) {
     const f = bl.flux[i]; if (Number.isFinite(f)) fs.push(f)
   }
   if (!fs.length) return null
-  fs.sort((a, b) => a - b)
-  // Percentil 1–99 (robusto a un pico raro dominando la escala) — probamos la versión sin recorte
-  // (mín/máx real) y un solo pixel extremo aplastaba el resto del espectro contra el piso del
-  // gráfico, así que se vuelve a esta.
-  const lo = fs[Math.floor(fs.length * 0.01)], hi = fs[Math.floor(fs.length * 0.99)]
-  const pad = (hi - lo) * 0.12 || 1, ymin = lo - pad, ymax = hi + pad
+  const [ymin, ymax] = robustRange(fs)
   const xpad = (dataXmax - dataXmin) * 0.025 || 1
   const xmin = dataXmin - xpad, xmax = dataXmax + xpad
   const xs = (w) => M.l + ((w - xmin) / (xmax - xmin || 1)) * (W - M.l - M.r)
