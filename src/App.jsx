@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { bandUrl, loadColumn, loadManifest, loadOids, loadSpecMap, loadSpectraIndex, loadSpectrum, onDownloadProgress, prefetchTower, rgbUrl, search } from './engine'
+import { loadColumn, loadImage, loadManifest, loadOids, loadPackIndex, loadSpecMap, loadSpectrum, onDownloadProgress, prefetchTower, search } from './engine'
+import { useGalaxyImage } from './useGalaxyImage'
 import Spectrum, { SpectrumThumb, gratingCoverage as coverageOf } from './Spectrum'
 import BrandMark from './BrandMark'
 import Landing from './Landing'
@@ -68,17 +69,11 @@ const fmt = (v) => (v == null || !Number.isFinite(v) ? '—' : Number(v).toFixed
 // nombre de cada filtro (ausentes en gris). El archivo en disco es UNA sola imagen 504×63 (8 paneles
 // pegados, sin huecos: así lo escribe render_bands.py) — aquí se corta en 8 recuadros vía
 // background-position (sprite) para poder meter una separación visual entre bandas SIN reprocesar
-// 405k imágenes. Si aún no está renderizada → placeholder.
+// 405k imágenes. Si no se pudo bajar → placeholder.
 const N_BANDS = 8
 function BandStrip({ oid, bandsAll, mask, big }) {
-  const [ok, setOk] = useState(true)
-  useEffect(() => {
-    setOk(true)
-    const img = new Image()
-    img.onerror = () => setOk(false)
-    img.src = bandUrl(oid)
-  }, [oid])
-  if (!ok) return big ? <div className="ph">Band image rendering…</div> : <div className="ph sm" />
+  const { url, failed } = useGalaxyImage('bands', oid)
+  if (failed) return big ? <div className="ph">Band image unavailable</div> : <div className="ph sm" />
   // Cada celda = un recuadro (tile) + su propio nombre debajo (no una fila de tiles y luego, aparte,
   // una fila de nombres): así el nombre queda pegado a SU banda, no a la del vecino.
   return (
@@ -87,7 +82,7 @@ function BandStrip({ oid, bandsAll, mask, big }) {
         {Array.from({ length: N_BANDS }, (_, i) => (
           <div key={i} className="strip-cell">
             <div className="strip-tile" style={{
-              backgroundImage: `url(${bandUrl(oid)})`,
+              backgroundImage: url && `url(${url})`,
               backgroundSize: `${N_BANDS * 100}% 100%`,
               backgroundPosition: `${(i / (N_BANDS - 1)) * 100}% center`,
             }} />
@@ -286,12 +281,12 @@ function sortedRows(values, dir) {
   return out
 }
 
-// Composite RGB (grilla + arriba del detalle). Con fallback si aún no está renderizada.
+// Composite RGB (grilla + arriba del detalle). Mientras baja se ve el recuadro negro de `.rgb`.
 function RgbImg({ oid, big }) {
-  const [ok, setOk] = useState(true)
-  useEffect(() => setOk(true), [oid])
-  if (!ok) return <div className={big ? 'ph' : 'ph sm'}>{big ? 'Image rendering…' : ''}</div>
-  return <img className={`rgb ${big ? 'big' : ''}`} src={rgbUrl(oid)} alt={`RGB composite of ${oid}`} onError={() => setOk(false)} />
+  const { url, failed } = useGalaxyImage('rgb', oid)
+  if (failed) return <div className={big ? 'ph' : 'ph sm'}>{big ? 'Image unavailable' : ''}</div>
+  const cls = `rgb ${big ? 'big' : ''}`
+  return url ? <img className={cls} src={url} alt={`RGB composite of ${oid}`} /> : <div className={cls} />
 }
 
 export default function App() {
@@ -346,7 +341,7 @@ export default function App() {
         Promise.all(names.map((name) => loadColumn(name, m.columns[name].type))),
         // sin la leyenda de dispersores los espectros no se etiquetan, pero el resto del sitio sirve:
         // se avisa en la consola y se sigue (antes ya era así)
-        loadSpectraIndex().catch((e) => { console.error('assets/spectra/index.json:', e); return { dispersers: [] } }),
+        loadPackIndex().catch((e) => { console.error('packs/index.json:', e); return { dispersers: [] } }),
       ])
       const c = {}
       names.forEach((name, j) => { c[name] = { ...m.columns[name], data: datas[j] } })
@@ -365,9 +360,9 @@ export default function App() {
       setStatus(`${m.n_objects.toLocaleString('en')} galaxies · ${m.version}`)
       // Precarga la página 1 del explorer (sin filtro = oids[0..PAGE_SIZE-1], lo primero que se ve
       // al entrar) mientras el usuario todavía está en la portada, para que no aparezca en blanco
-      // un instante al entrar. Prioridad normal — a diferencia del muro de la portada (ver
-      // Landing.jsx, fetchpriority="low"), esto SÍ es lo próximo que se va a mostrar.
-      for (let i = 0; i < Math.min(PAGE_SIZE, os.length); i++) new Image().src = rgbUrl(os[i])
+      // un instante al entrar. A diferencia del muro de la portada (Landing.jsx, `background`),
+      // esto SÍ es lo próximo que se va a mostrar.
+      for (const oid of os.slice(0, PAGE_SIZE)) loadImage('rgb', oid).catch((e) => console.warn(`prefetch of the image of ${oid} failed:`, e))
     })().catch((e) => setStatus('error: ' + e.message))
     return onDownloadProgress(setDownloads)
   }, [])

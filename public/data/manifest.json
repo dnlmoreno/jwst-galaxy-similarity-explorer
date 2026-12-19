@@ -2568,6 +2568,6 @@
         "shared_type": "f16"
       }
     ],
-    "base": "galleries"
+    "base": "https://huggingface.co/datasets/dnlmoreno/jwst-explorer-galleries/resolve/main"
   }
 }

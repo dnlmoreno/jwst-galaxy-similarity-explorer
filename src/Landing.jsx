@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { rgbUrl } from './engine'
+import { useGalaxyImage } from './useGalaxyImage'
 import BrandMark from './BrandMark'
 import Blurb from './Blurb'
 import About from './About'
@@ -54,6 +54,13 @@ function growOrShrinkWall(prev, pool, needed) {
   return [...prev, ...sample(rest, needed - prev.length)]
 }
 
+// Una celda del muro. Sus imágenes no urgen (`background`, ver ranges.js); si una falla, queda vacía.
+function WallTile({ oid }) {
+  const { url } = useGalaxyImage('rgb', oid, true)
+  const style = { order: hashOrder(oid) }
+  return url ? <img src={url} alt="" decoding="async" style={style} /> : <div style={style} />
+}
+
 // Portada: el fondo es un muro de galaxias REALES del catálogo (no una textura), apagado con una
 // viñeta para que el texto central siga siendo legible sin importar qué stamps caigan ahí. Mismos
 // autores/institución/licencia que `galaxy-twin-finder` (mismo paper, mismo equipo) — ver credits.js.
@@ -100,9 +107,7 @@ export default function Landing({ man, oids, cols, onEnter }) {
     <div className="landing">
       <div className="wall" aria-hidden="true">
         {wall.map((oid) => (
-          <img key={oid} src={rgbUrl(oid)} alt="" loading="lazy" decoding="async" fetchpriority="low"
-               style={{ order: hashOrder(oid) }}
-               onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+          <WallTile key={oid} oid={oid} />
         ))}
       </div>
 

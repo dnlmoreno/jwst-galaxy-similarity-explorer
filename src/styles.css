@@ -327,7 +327,7 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .ext-link svg { opacity:.75; }
 
 /* ── Portada ──────────────────────────────────────────────────────────────────────────────
-   El fondo es un muro de galaxias REALES del catálogo (rgbUrl, no una textura): lo característico
+   El fondo es un muro de galaxias REALES del catálogo (no una textura): lo característico
    de este proyecto es el dato en sí. Va apagado (opacity baja + viñeta) para que el texto central
    siga siendo legible sin importar qué stamps caigan ahí — no se puede saber de antemano. */
 /* `height` fijo (no `min-height`): con min-height, el contenido podía estirar la caja MÁS ALLÁ del

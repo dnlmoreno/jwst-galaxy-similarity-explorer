@@ -8,7 +8,8 @@ escalar entre bandas, así que el color relativo se preserva. Bandas ausentes: n
     python tools/render_rgb.py            # todas
     python tools/render_rgb.py --limit 500
 
-Salida: public/assets/rgb/<sh>/<oid>.webp (sh = sum(bytes(oid))%256), 63×63 WebP. Van a R2/Releases.
+Salida: public/assets/rgb/<sh>/<oid>.webp (sh = sum(bytes(oid))%256), 63×63 WebP.
+tools/pack_assets.py las junta en public/packs, que es lo que lee la web.
 """
 from __future__ import annotations
 

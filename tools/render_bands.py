@@ -11,7 +11,7 @@ un hilo, que es la idea. Los nombres de banda los pone la web encima (la imagen 
     python tools/render_bands.py --limit 500     # un batch para medir
 
 Salida: public/assets/bands/<sh>/<oid>.webp (shard = sum(bytes(oid))%256), 504×63 WebP lossy (solo display).
-Van a R2 / GitHub Releases, no a git (ver .gitignore).
+tools/pack_assets.py las junta en public/packs, que es lo que lee la web. No van a git.
 """
 from __future__ import annotations
 

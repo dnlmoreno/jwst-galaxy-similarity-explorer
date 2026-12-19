@@ -13,8 +13,7 @@ galaxy's **morphological, physical and spectroscopic** properties — entirely i
 **no backend**.
 
 The whole thing is designed to be **self-contained and free to host forever**: code on GitHub,
-heavy assets on this repo's own GitHub Releases (or an object store), the app on GitHub Pages, and
-a citable snapshot on Zenodo with a DOI. Nothing runs server-side; there is no database.
+data, images and filter-set galleries in two Hugging Face datasets, the app on GitHub Pages, and a citable snapshot on Zenodo with a DOI. Nothing runs server-side; there is no database.
 
 Its data come from the paper's training repository, `../jwst-multimodal-galaxies`, which exports
 the paper's M2 once into a bundle (v1.0.0); this repo *reads that bundle once* to generate the
@@ -30,7 +29,7 @@ served M1; it was removed on 2026-11-20 and v1.0.0 is the bundle kept.)
                     │   READ-ONLY, one-time "bridge"
                     ▼
   tools/*.py  ──►  public/data/ (vectors, catalog, oids)  +  public/galleries/ (one per filter set)
-                   +   public/assets/ (RGB, band strips, spectra)
+                   +   public/assets/ (RGB, band strips, spectra)  ──►  public/packs/ (one file per kind)
                     │                                            static files, served as-is
                     ▼
   src/engine.js   ──►  loads those files, does `X @ q` similarity + filtering IN THE BROWSER
@@ -81,19 +80,20 @@ has them). Each is a one-time, idempotent generator.
 | `render_rgb.py` | `cubes.h5` | `public/assets/rgb/<sh>/<oid>.webp` | false-colour RGB composite, 63×63 |
 | `render_bands.py` | `cubes.h5` | `public/assets/bands/<sh>/<oid>.webp` | the 8 filters side-by-side in grayscale, 504×63 |
 | `export_spectra_static.py` | `spectra.h5` | `public/assets/spectra/<oid>.bin` + `index.json` | per-oid packed spectrum (all disperser blocks) |
+| `pack_assets.py` | `public/assets/`, `public/data/oids.txt` | `public/packs/` | the files above joined into one per kind; re-reads every original and compares it with its piece |
 
-Run order doesn't matter (they're independent). Typical:
+The first four are independent; `pack_assets.py` goes last. Typical:
 ```bash
 python tools/export_static_data.py
 python tools/render_rgb.py        # ~7 min, 443k images
 python tools/render_bands.py      # ~1 h
 python tools/export_spectra_static.py
+python tools/pack_assets.py
 ```
 
 **Sharding (important).** `render_rgb.py` and `render_bands.py` write into **256 sub-directories**
-keyed by `sum(bytes(oid)) % 256` (2 hex). This is because a single directory with 443k files breaks
-static serving (and is slow everywhere). **The exact same hash lives in `src/engine.js`
-(`bandShard`)** — if you change one you MUST change the other, or images 404.
+keyed by `sum(bytes(oid)) % 256` (2 hex). This is because a single directory with 443k files slows down
+everything. The same hash is in `pack_assets.py` (`shard`), which fails if it does not find an image.
 
 ---
 
@@ -121,7 +121,14 @@ static serving (and is slow everywhere). **The exact same hash lives in `src/eng
   with few filters). The column `cols/filter_set.u8` gives each galaxy's set. 10.9 GB in total; a
   search downloads only its query's set.
 
-### `public/assets/` — images + spectra (heavy, loads on demand)
+### `public/packs/` — images + spectra as the site reads them (heavy, loads on demand)
+- `rgb.bin`, `bands.bin`, `spectra.bin` — the files of `public/assets/`, byte for byte, one after the
+  other in `oids.txt` order. The site reads only the bytes of the galaxies it shows (HTTP Range).
+- `<kind>.sizes.u16|u32` — the length of each piece; its position is the sum of the previous ones.
+- `spectra.rows.i32` — the `oids.txt` row of each spectrum (not every galaxy has one).
+- `index.json` — per kind: pieces, bytes and type of the lengths; plus the disperser legend.
+
+### `public/assets/` — one file per galaxy (input of the packs; not served)
 - `rgb/<sh>/<oid>.webp` — RGB composite (grid cards + detail top).
 - `bands/<sh>/<oid>.webp` — the 8-band grayscale strip (detail: "each band separately").
 - `spectra/<oid>.bin` — packed spectrum, all disperser blocks (see the format in
@@ -134,13 +141,13 @@ spectrum→image); each gallery the first time a query of its filter set is sear
 per-galaxy on demand.
 
 Everything under `public/data/vectors`, `public/data/cols`, `public/data/*.txt/.u8/.i32`,
-`public/galleries/` and `public/assets/` is **gitignored** — it's generated, and too big for git.
+`public/galleries/`, `public/packs/` and `public/assets/` is **gitignored** — it's generated, and too big for git.
 
 ---
 
 ## 6. The frontend (`src/`)
 
-Plain **Vite + React 19**, no router, no state library. Five files.
+Plain **Vite + React 19**, no router, no state library.
 
 ### `engine.js` — the data + similarity engine (no React)
 The stable API the UI (or any future UI) calls:
@@ -158,10 +165,19 @@ The stable API the UI (or any future UI) calls:
   rank}]}`, translating the spectrum gallery back to pool rows. With `matched` (the "Same
   information" comparison) image→image and the joint search rank in the query's filter-set gallery
   instead (`loadGallery`, `loadJointGallery`, `rankGallery`).
-- `loadSpectrum(oid, dispersers)` — parse a `spectra/<oid>.bin` into blocks `[{disperser, sn50, grade, wave, flux}]`.
-- `bandShard(oid)`, `bandUrl(oid)`, `rgbUrl(oid)` — the image URL helpers (MUST match the render sharding).
+- `loadSpectrum(oid, dispersers)` — parse a galaxy's spectrum into blocks `[{disperser, sn50, grade, wave, flux}]`.
+- `loadImage(kind, oid, { background })` — an `rgb` or `bands` image as a local object URL, kept in
+  memory. `background` is for what can wait (the landing wall). Components use it through
+  `useGalaxyImage.js`.
 
 float16 is decoded by hand (`halfToFloat`) because browsers have no stable `Float16Array` yet.
+
+### `ranges.js` — byte ranges of a large file (no React, no Vite)
+`rangeReader(url).read(lo, hi)` returns the bytes `[lo, hi)`. Reads asked for at the same moment go
+out together, and nearby ones share a request (`mergeRanges`). Hugging Face redirects the public URL
+to its CDN and limits those requests (3,000 per 5 minutes per IP without an account); the CDN URL is
+outside that count and valid for about an hour, so background reads use it directly and the rest fall
+back to it when the public URL fails. Checked by `node tools/check_ranges.mjs`.
 
 ### `App.jsx` — the whole UI
 State-driven single component. Key pieces:
@@ -191,8 +207,7 @@ State-driven single component. Key pieces:
 - `RANGES` defines the range filters (redshift, log M★, log SFR, dust A_V) once, for the mask, the
   active-filter count and the panel. `InfoTip` is the (!) button with an explanation (Compare,
   morphology).
-- `BandStrip`, `RgbImg` — small image components with an onError placeholder (for not-yet-rendered
-  assets during dev). `Card` — the reusable result/browse card (shows RGB + props + tags).
+- `BandStrip`, `RgbImg` — small image components with a placeholder for an image that could not be loaded. `Card` — the reusable result/browse card (shows RGB + props + tags).
 
 ### `Spectrum.jsx` — rest-frame spectrum plots
 Pure SVG. The detail view renders one `<Spectrum>` per disperser block. Cuts the line on NaN flux
@@ -239,13 +254,16 @@ in redshift and mass, and the UI warns for those queries.
   (int8 was rejected at 90.75%). This is why quality is essentially unchanged while the payload halves.
 - **Client-side brute force** — `X @ q` over 443k×64 runs in ~tens of ms (443k×256 in ~0.2 s, measured in Node 20) in the browser. No FAISS,
   no server. Filtering is a boolean mask; the ranking never reorders, filters only *remove*.
-- **Image sharding** — 256 subdirs; the hash in `render_*.py` and `engine.bandShard` **must** agree.
-- **Vite dev gotcha** — the huge asset dirs are excluded from Vite's file watcher
-  (`vite.config.js` → `server.watch.ignored`) or chokidar/inotify chokes on 443k files. Consequence:
-  Vite only serves asset sub-dirs that existed **when it started**, so after (re)rendering images you
-  must **restart `npm run dev`** once. This does NOT apply in production (static host serves files directly).
-- **Relative fetch paths + `base: './'`** — all data/asset URLs are relative (`data/…`, `assets/…`),
-  so the site works unchanged under GitHub Pages' `/<repo>/` base.
+- **One file per kind instead of one per galaxy** — Hugging Face recommends fewer than 100,000 files per
+  repository and the images and spectra are ~898,000. Measured on 2026-12-19 in Chromium against the
+  published galleries: 100 pieces of the size of an RGB image in 0.8–1.5 s.
+- **Vite dev gotcha** — `public/assets/` is excluded from Vite's file watcher (`vite.config.js` →
+  `server.watch.ignored`) or chokidar/inotify chokes on 443k files. After running `pack_assets.py`
+  again, reload the page: the positions of the pieces are kept in memory.
+- **Configurable bases + `base: './'`** — data and asset URLs start from `VITE_DATA_BASE` and
+  `VITE_PACKS_BASE`: relative in `.env` (`data`, `packs`, served from `public/` by `npm run dev`)
+  and the Hugging Face dataset in `.env.production`. The app itself uses relative paths, so it works unchanged
+  under GitHub Pages' `/<repo>/` base. No default in the code: an unset base fails at `loadManifest`.
 - **`oid` is internal** — the UI shows RA/Dec, not the oid. Search is by RA/Dec (nearest galaxy);
   the oid text box is a secondary/internal convenience.
 
@@ -257,8 +275,8 @@ in redshift and mass, and the UI warns for those queries.
 npm install
 npm run dev        # http://localhost:5180  (host 0.0.0.0)
 ```
-Requires `public/data/` and `public/assets/` to be generated (§4). If you re-render images, restart
-`npm run dev` once (§8). `npm run build` produces the static site into `dist/`.
+Requires `public/data/` and `public/packs/` to be generated (§4). `npm run build` produces the static
+site into `dist/`; run it in a clone without the payload, because Vite copies all of `public/`.
 
 ---
 
@@ -271,26 +289,30 @@ Requires `public/data/` and `public/assets/` to be generated (§4). If you re-re
 - **Change the detail layout / card look** — only `App.jsx` (the `Card`, the query `detail` block)
   and `styles.css`.
 - **Change the spectrum plot** — `Spectrum.jsx` (one block per call; add/remove emission lines in `LINES`).
-- **Change the RGB colour mapping** — `tools/render_rgb.py` (`GROUPS`), re-run, restart dev.
-- **Re-export everything from a new bundle version** — run the four `tools/` scripts with the new
-  `--bundle`/`--cubes`/`--spectra` paths.
+- **Change the RGB colour mapping** — `tools/render_rgb.py` (`GROUPS`), re-run, then `tools/pack_assets.py`.
+- **Re-export everything from a new bundle version** — run the four exporters in `tools/` with the new
+  `--bundle`/`--cubes`/`--spectra` paths, then `pack_assets.py` and `upload_hf.py`.
 - **Add/remove a model** — it flows from the bundle: edit `SPACE_MAP`/`ENCODERS` in
   `export_static_data.py`, re-run, and the UI picks up `manifest.encoders` automatically (the Model
   selector appears only with more than one).
 
 ---
 
-## 11. Deployment (planned, not yet done)
+## 11. Deployment
 
 - **Code** → GitHub repo (small).
-- **`public/data/` + `public/assets/`** (~4.8 GB) → this repo's **GitHub Releases** (2 GB/file, free
-  CDN with CORS) or an object store (Cloudflare R2, 10 GB free, free egress). The app fetches them by
-  the relative paths, so the base URL is configured once.
-- **`public/galleries/`** (10.9 GB) → a Hugging Face dataset (`dnlmoreno/jwst-explorer-galleries`,
-  CORS and HTTP Range checked). Regenerate the manifest with
-  `--galleries-base https://huggingface.co/datasets/dnlmoreno/jwst-explorer-galleries/resolve/main`.
-  Not uploaded yet.
-- **App** → GitHub Pages (build with `npm run build`, publish `dist/`).
+- **`public/data/` + `public/packs/`** (~5.0 GB) → the Hugging Face dataset
+  `dnlmoreno/jwst-explorer-data`, uploaded and compared with the local files by `tools/upload_hf.py`
+  (token from the environment, never written to a file). The site needs the dataset to be public.
+  `.env.production` points `VITE_DATA_BASE` / `VITE_PACKS_BASE` at it.
+- **`public/galleries/`** (10.9 GB) → the Hugging Face dataset `dnlmoreno/jwst-explorer-galleries`
+  (uploaded 2026-11-20; all 692 files checked against the local ones; CORS and HTTP Range checked).
+  The manifest is generated with
+  `--galleries-base https://huggingface.co/datasets/dnlmoreno/jwst-explorer-galleries/resolve/main`,
+  so `npm run dev` also reads the galleries from there.
+- **App** → GitHub Pages, built and published by `.github/workflows/pages.yml` on every push to
+  `main` (repo Settings → Pages → Source: GitHub Actions). Only the tracked files reach the build, so
+  `dist/` holds the app, not the payload.
 - **Citable snapshot** → Zenodo (connect the GitHub repo; each Release gets a **DOI**), with the data
   files attached to the same record.
 

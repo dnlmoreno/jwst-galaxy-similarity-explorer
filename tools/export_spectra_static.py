@@ -17,6 +17,8 @@ Formato (little-endian), pensado para leerse de un `ArrayBuffer` sin parsear:
       utf8  file[file_len] clave de extracción msaexp (atributo `file` de spectra.h5, sin la
                             extensión .spec.fits/.fits/.npz) para enlazar al DJA — "" si no hay.
 
+tools/pack_assets.py los junta en public/packs, que es lo que lee la web.
+
 Solo display: la ciencia (retrieval) va en los embeddings. f16 sobra para dibujar.
 """
 from __future__ import annotations

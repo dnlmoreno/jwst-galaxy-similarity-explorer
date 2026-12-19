@@ -1,4 +1,4 @@
-# Datos pesados: se generan con tools/export_static_data.py y se sirven desde R2, NO desde git.
+# Datos pesados: se generan con tools/export_static_data.py y se sirven desde Hugging Face, NO desde git.
 public/data/vectors/
 public/data/cols/
 public/data/oids.txt
@@ -7,8 +7,12 @@ public/data/spec_oids.txt
 public/data/spec_row_to_pool.i32
 # Galerías por conjunto de filtros: se suben aparte (Hugging Face), NO a git.
 public/galleries/
-# Imágenes/espectros pre-renderizados: van a R2, no a git.
+# Imágenes/espectros por galaxia, y los mismos juntos en un archivo por tipo (tools/pack_assets.py),
+# que son los que lee la web y van a Hugging Face. NO a git.
 public/assets/
+public/packs/
 # node / build
 node_modules/
 dist/
+# Vite local overrides (never committed)
+*.local

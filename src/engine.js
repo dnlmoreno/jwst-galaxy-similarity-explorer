@@ -2,18 +2,15 @@
 // embeddings f16 (los decodifica a Float32 una vez) y hace `X @ q` sobre los 405k vectores, con
 // una máscara booleana para los filtros. Sin servidor, sin dependencias.
 
-const DATA = 'data'      // vectores + catálogo (rutas RELATIVAS → andan bajo cualquier base)
-const DATA_A = 'assets'  // imágenes (tiras de bandas) + espectros
+import { rangeReader } from './ranges.js'
 
-// Shard de la tira de bandas: sum(bytes(oid)) % 256 → 2 hex. 256 subdirs en vez de un dir con
-// 405k archivos (que rompe el static-serving). Debe coincidir EXACTO con tools/render_bands.py.
-export const bandShard = (oid) => {
-  let s = 0
-  for (let i = 0; i < oid.length; i++) s += oid.charCodeAt(i)
-  return (s % 256).toString(16).padStart(2, '0')
-}
-export const bandUrl = (oid) => `${DATA_A}/bands/${bandShard(oid)}/${oid}.webp`
-export const rgbUrl = (oid) => `${DATA_A}/rgb/${bandShard(oid)}/${oid}.webp`
+// Bases de las URLs, desde .env (relativas: `npm run dev` sirve public/) o .env.production (el
+// dataset de Hugging Face donde se suben public/data y public/packs). Sin valor por defecto en el
+// código: si falta, loadManifest falla diciendo cuál. En Node (tools/check_*.mjs) no hay
+// import.meta.env y estas funciones no se usan.
+const ENV = import.meta.env ?? {}
+const DATA = ENV.VITE_DATA_BASE?.replace(/\/$/, '')    // vectores + catálogo
+const PACKS = ENV.VITE_PACKS_BASE?.replace(/\/$/, '')  // imágenes + espectros (tools/pack_assets.py)
 
 // Todo lo que se descarga se cachea como PROMESA por nombre: dos pedidos simultáneos (p.ej. el
 // doble efecto de React StrictMode en `npm run dev`, o una precarga y la búsqueda que la necesita)
@@ -34,6 +31,8 @@ async function get(url) {
 }
 
 export function loadManifest() {
+  for (const [key, v] of [['VITE_DATA_BASE', DATA], ['VITE_PACKS_BASE', PACKS]])
+    if (!v) throw new Error(`${key} is not set (see .env)`)
   return cached('manifest', async () => (await get(`${DATA}/manifest.json`)).json())
 }
 // Los oids en binario si el manifest lo declara (`oids.encoding = u8_delta`: primer oid + N-1
@@ -53,8 +52,58 @@ export function loadOids(man) {
     return (await (await get(`${DATA}/oids.txt`)).text()).split('\n')
   })
 }
-export function loadSpectraIndex() {
-  return cached('spectra-index', async () => (await get(`${DATA_A}/spectra/index.json`)).json())
+
+// ── Imágenes y espectros ─────────────────────────────────────────────────────────────────────────
+// Un archivo por tipo (`rgb`, `bands`, `spectra`) con las piezas de todas las galaxias pegadas en el
+// orden de oids.txt. `index.json` describe cada tipo y trae la leyenda de dispersores.
+export function loadPackIndex() {
+  return cached('packs', async () => (await get(`${PACKS}/index.json`)).json())
+}
+
+// Índice de un tipo: dónde empieza cada pieza (suma de los largos) y, si no todas las galaxias tienen
+// pieza, la fila de cada una.
+function loadPack(kind) {
+  return cached(`pack:${kind}`, async () => {
+    const { n, bytes, sizes: type, rows: rowsFile } = (await loadPackIndex()).kinds[kind]
+    const read = async (file) => (await get(`${PACKS}/${file}`)).arrayBuffer()
+    const [sizesBuf, rowsBuf] = await Promise.all([read(`${kind}.sizes.${type}`), rowsFile ? read(rowsFile) : null])
+    const sizes = type === 'u16' ? new Uint16Array(sizesBuf) : new Uint32Array(sizesBuf)
+    const rows = rowsBuf && new Int32Array(rowsBuf)
+    if (sizes.length !== n || (rows && rows.length !== n)) throw new Error(`packs/${kind}: ${sizes.length} sizes for ${n} pieces`)
+    const start = new Float64Array(n + 1)
+    for (let i = 0; i < n; i++) start[i + 1] = start[i] + sizes[i]
+    if (start[n] !== bytes) throw new Error(`packs/${kind}: the sizes add up to ${start[n]} of ${bytes} bytes`)
+    return { start, rows, reader: rangeReader(`${PACKS}/${kind}.bin`) }
+  })
+}
+
+// Los bytes de la pieza de una galaxia, o null si no tiene (solo pasa con los espectros).
+async function loadPiece(kind, oid, options) {
+  const [pack, oids] = await Promise.all([loadPack(kind), loadManifest().then(loadOids)])
+  const row = oidRow(oids, oid)
+  if (row < 0) throw new Error(`unknown oid ${oid}`)
+  const i = pack.rows ? rowIndex(pack.rows, row) : row
+  return i < 0 ? null : pack.reader.read(pack.start[i], pack.start[i + 1], options)
+}
+
+// Fila de un oid en la lista del catálogo (oids crecientes como números; pack_assets.py lo exige).
+function oidRow(oids, oid) {
+  const v = Number(oid)
+  let lo = 0, hi = oids.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1, m = Number(oids[mid])
+    if (m === v) return mid
+    if (m < v) lo = mid + 1
+    else hi = mid - 1
+  }
+  return -1
+}
+
+// La imagen de una galaxia (`rgb` o `bands`) como URL local del navegador. Queda en memoria (2–15 kB
+// cada una), así que volver a mostrarla no la baja de nuevo. `background`: ver ranges.js.
+export function loadImage(kind, oid, options) {
+  return cached(`image:${kind}:${oid}`, async () =>
+    URL.createObjectURL(new Blob([await loadPiece(kind, oid, options)], { type: 'image/webp' })))
 }
 
 // Progreso de las descargas grandes (los vectores): la app se suscribe para mostrar
@@ -251,15 +300,15 @@ export function rankPage(G, nG, d, q, excludeRow, mask, offset, k) {
 // El vector fila `i` de una matriz aplanada (N·d).
 export const rowOf = (arr, d, i) => arr.subarray(i * d, i * d + d)
 
-// Espectro rest-frame de un oid: parsea el binario per-oid (ver tools/export_spectra_static.py)
+// Espectro rest-frame de un oid (null si no tiene): parsea su binario (ver tools/export_spectra_static.py)
 // a bloques [{disperser, grade, sn50, wave, flux, file}]. `file` = clave de extracción msaexp
 // (para enlazar al DJA); "" si no se registró. flux NaN = no medido (la web corta la línea).
 // Se lee con DataView (getUint16 en cualquier offset) para no pelear con alineación.
 const _utf8 = new TextDecoder()
 export async function loadSpectrum(oid, dispersers) {
-  const res = await fetch(`${DATA_A}/spectra/${oid}.bin`)
-  if (!res.ok) return null
-  const buf = await res.arrayBuffer()
+  const bytes = await loadPiece('spectra', oid)
+  if (!bytes) return null
+  const buf = bytes.buffer
   const dv = new DataView(buf)
   let o = 0
   const nB = dv.getUint8(o); o += 1
