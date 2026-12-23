@@ -29,8 +29,8 @@ export const AUTHORS = [
   { name: 'Daniel Moreno-Cartagena', affil: ['mingal'], url: 'https://dnlmoreno.github.io/' },
   { name: 'Guillermo Cabrera-Vives', affil: ['mingal'], url: 'https://fi.udec.cl/academicos/guillermo-cabrera-v/' },
   { name: 'Rodrigo Herrera-Camus', affil: ['mingal'], url: 'https://sites.google.com/view/rhcudec/home' },
-  { name: 'Francisco Förster', affil: [] },
-  { name: 'Monserrat Martínez-Marín', affil: [] },
+  { name: 'Monserrat Martínez-Marín', affil: [], url: 'https://www.linkedin.com/in/monserrat-martinez-marin-845105279/' },
+  { name: 'Francisco Förster', affil: [], url: 'https://fforster.github.io/' },
 ]
 
 export const INSTITUTIONS = [
