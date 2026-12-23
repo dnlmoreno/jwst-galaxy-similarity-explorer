@@ -40,7 +40,8 @@ h1 { font-size:20px; font-weight:650; margin:0; letter-spacing:-.3px; }
    versalitas junto a su control; el grupo de la derecha se separa con una línea fina. */
 .bar { display:flex; gap:12px 22px; align-items:center; justify-content:space-between; flex-wrap:wrap;
   background:linear-gradient(180deg, var(--s2), var(--s1)); border:1px solid var(--border);
-  border-radius:14px; padding:10px 14px; box-shadow:0 10px 30px -18px rgba(0,0,0,.8); }
+  border-radius:14px; padding:10px 14px; box-shadow:0 10px 30px -18px rgba(0,0,0,.8);
+  position:sticky; top:var(--topbar-h, 70px); z-index:9; }   /* acompaña el scroll (2026-12-23, usuario) */
 .bar-group { display:flex; gap:12px 18px; align-items:center; flex-wrap:wrap; }
 .bar-group.locate { padding-left:22px; border-left:1px solid var(--border); }
 .ctl { display:flex; gap:9px; align-items:center; }
@@ -93,7 +94,8 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .main { display:grid; grid-template-columns:330px 1fr; gap:20px; margin-top:18px; align-items:start; }
 /* Columna izquierda fija: la galaxia elegida en compacto (cuando su panel quedó arriba) y los
    filtros; con su propio scroll si no cabe en la pantalla. */
-.side { position:sticky; top:76px; max-height:calc(100vh - 90px); overflow-y:auto; display:flex;
+.side { position:sticky; top:calc(var(--topbar-h, 70px) + var(--bar-h, 0px) + 12px);
+  max-height:calc(100vh - var(--topbar-h, 70px) - var(--bar-h, 0px) - 26px); overflow-y:auto; display:flex;
   flex-direction:column; gap:14px; scrollbar-width:thin; }
 .filters { background:var(--s1); border:1px solid var(--border); border-radius:14px; padding:16px 18px;
   display:flex; flex-direction:column; gap:12px; flex:0 0 auto; }
@@ -207,8 +209,8 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
   border-radius:10px; font-size:14.5px; line-height:1.45; }
 .callout.info { background:var(--accent-wash); border:1px solid var(--accent-dim); color:var(--ink2); flex-wrap:wrap; }
 .callout.warn { background:var(--warn-dim); border:1px solid #e8a26240; color:#f1c79d; }
-/* La grilla queda bajo la barra superior fija al llevarla arriba (cambio de página). */
-.grid { scroll-margin-top:84px; }
+/* La grilla queda bajo las dos barras fijas al llevarla arriba (cambio de página). */
+.grid { scroll-margin-top:calc(var(--topbar-h, 70px) + var(--bar-h, 0px) + 14px); }
 .callout.searching { font-size:16px; padding:14px 18px; }
 /* Panel de descargas: fijo abajo al centro, sobre todo lo demás. */
 .dl-panel { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:30;
@@ -280,6 +282,7 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
   border:1px solid #6b2b2b; color:#f2b8b8; font-size:16px; }
 
 @media (max-width:760px) { .main { grid-template-columns:1fr; } .side { position:static; max-height:none; }
+  .bar { position:static; }
   .query-mini { display:none; }
   .bar-group.locate { padding-left:0; border-left:none; }
   .app { padding:0 16px 48px; } .topbar { margin:0 -16px 12px; padding:10px 16px; }

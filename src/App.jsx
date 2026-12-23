@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadColumn, loadImage, loadManifest, loadOids, loadPackIndex, loadSpecMap, loadSpectrum, onDownloadProgress, prefetchTower, search } from './engine'
 import { useGalaxyImage } from './useGalaxyImage'
+import { useHeightVar } from './useHeightVar'
 import Spectrum, { SpectrumThumb, gratingCoverage as coverageOf } from './Spectrum'
 import BrandMark from './BrandMark'
 import Landing from './Landing'
@@ -54,7 +55,7 @@ const COMPARE = [
 const FEW_FILTERS = 4
 // Nombre legible de cada archivo de vectores en el aviso de descarga.
 const DL_LABEL = { gallery_encoder: 'vectors for this filter set', gallery_shared: 'image vectors for this filter set (PRISM galaxies)', m2: 'M2 vectors', m2_shared: 'M2 image vectors (shared space)', m2_spec: 'M2 spectrum vectors', m2_shared_prism: 'M2 image vectors (PRISM galaxies)' }
-// Orden de "Browse the catalog" (usuario, 2026-11-20). `col` null: el orden del catálogo.
+// Orden de "Browse the catalog of high-redshift galaxies" (usuario, 2026-11-20). `col` null: el orden del catálogo.
 const SORTS = [
   { v: 'catalog', label: 'Catalog order', col: null },
   { v: 'z-asc', label: 'Redshift, low to high', col: 'redshift', dir: 1 },
@@ -291,6 +292,8 @@ function RgbImg({ oid, big }) {
 
 export default function App() {
   const [entered, setEntered] = useState(false)
+  const topbarRef = useRef(null)
+  const barRef = useRef(null)
   const [showAbout, setShowAbout] = useState(false)
   const [man, setMan] = useState(null)
   const [oids, setOids] = useState(null)
@@ -651,11 +654,16 @@ export default function App() {
     )
   }
 
+  // La barra de búsqueda acompaña el scroll bajo la barra superior (usuario, 2026-12-23: Compare a
+  // mano al recorrer los vecinos); los filtros y la grilla se ubican debajo de las dos con sus alturas.
+  useHeightVar(topbarRef, '--topbar-h', [entered, !!man])
+  useHeightVar(barRef, '--bar-h', [entered, !!man])
+
   if (!entered) return <Landing man={man} oids={oids} cols={cols ?? wallCols} onEnter={() => setEntered(true)} />
 
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar" ref={topbarRef}>
         <button className="brand-btn" onClick={() => setEntered(false)}>
           <BrandMark />
           <h1>{PROJECT.title}</h1>
@@ -669,7 +677,7 @@ export default function App() {
       {/* Dos grupos: CÓMO se busca (dirección y comparación) y CÓMO se llega a una galaxia
           (coordenadas, oid, al azar). Back/Home van sobre el contenido, que es lo que navegan. */}
       {man && (
-        <div className="bar">
+        <div className="bar" ref={barRef}>
           <div className="bar-group">
             {man.encoders.length > 1 && <label className="ctl"><span>Model</span>
               <select value={model} onChange={(e) => setModel(e.target.value)}>
@@ -852,7 +860,7 @@ export default function App() {
 
             {!Q && !coordQuery && (
               <>
-                <ListHead title="Browse the catalog"
+                <ListHead title="Browse the catalog of high-redshift galaxies"
                           pager={<Pager page={page} setPage={setPage} totalPages={totalPages} anchor={browseGridRef}
                                         rangeLabel={`${(page * PAGE_SIZE + 1).toLocaleString('en')}–${Math.min((page + 1) * PAGE_SIZE, totalCount).toLocaleString('en')} of ${totalCount.toLocaleString('en')}`} />}>
                   Click a galaxy to see its nearest neighbours, or search by RA/Dec.
