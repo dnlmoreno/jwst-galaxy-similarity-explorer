@@ -295,6 +295,9 @@ export default function App() {
   const topbarRef = useRef(null)
   const barRef = useRef(null)
   const [showAbout, setShowAbout] = useState(false)
+  // En el teléfono los filtros empiezan plegados, para que la galaxia y la lista queden a la vista;
+  // en pantallas anchas el botón no se muestra y los filtros siempre están abiertos (styles.css).
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [man, setMan] = useState(null)
   const [oids, setOids] = useState(null)
   const [cols, setCols] = useState(null)
@@ -725,12 +728,15 @@ export default function App() {
         <div className="main">
           <div className="side">
           {Q && queryOut && <QueryMini Q={Q} bandsAll={man.bands_all} mask={cols.bands_mask.data[query]} spectrum={spectrum} />}
-          <aside className="filters">
+          <aside className={`filters ${filtersOpen ? '' : 'folded'}`}>
             <div className="fhead">
               <svg className="fhead-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 3.5h13l-5 6v4.5l-3 1.5v-6z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round" /></svg>
               <span className="fhead-title">Filters</span>
               {nActive > 0 && <span className="badge">{nActive}</span>}
               {nActive > 0 && <button className="clear" onClick={() => setFlt(EMPTY)}>Clear</button>}
+              <button className="fhead-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}>
+                {filtersOpen ? 'Hide' : 'Show'}
+              </button>
             </div>
             <div className="fsub">Narrow the catalog and the neighbours.</div>
             <div className="fgroup">Physical properties</div>

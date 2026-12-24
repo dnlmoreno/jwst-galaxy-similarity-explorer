@@ -8,7 +8,7 @@ const PHRASE = 'DAWN JWST Archive'
 // decir un número equivocado es peor que no decirlo.
 function texto(man) {
   const b = PROJECT.blurb
-  if (!man) return b.replace('{n} galaxies', 'the galaxies').replace('{dim}-dimensional', 'a shared')
+  if (!man) return b.replace('{n} galaxies', 'the galaxies').replace('a {dim}-dimensional', 'a shared')
   const dim = man.spaces?.[man.default_encoder] ?? Object.values(man.spaces || {})[0]
   return b.replace('{n}', man.n_objects.toLocaleString('en')).replace('{dim}', String(dim))
 }

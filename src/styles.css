@@ -435,3 +435,30 @@ button.primary:hover { background:var(--accent-hi); border-color:var(--accent-hi
 .bibtex { font-size:12.5px; line-height:1.5; color:var(--ink2); background:var(--s3);
   border-radius:8px; padding:11px 13px; margin:0; white-space:pre-wrap; word-break:break-word;
   font-family:ui-monospace,monospace; }
+
+/* Teléfono (2026-12-23, usuario: "arreglar el explorer en el celular"). Va al final para ganarle a
+   las reglas de escritorio de arriba con la misma especificidad. */
+.fhead-toggle { display:none; }
+@media (max-width:760px) {
+  /* Barra superior: título y About más chicos, para que el título quepa en una línea. */
+  .topbar h1 { font-size:clamp(13px,4vw,16px); line-height:1.2; }
+  .brand-btn { min-width:0; text-align:left; }
+  .topbar .about-btn { font-size:14.5px; padding:6px 12px; flex:0 0 auto; }
+  /* Filtros plegados por defecto: solo su cabecera, con el botón Show / Hide. */
+  .filters.folded { gap:0; }
+  .filters.folded > :not(.fhead) { display:none; }
+  .fhead-toggle { display:inline-flex; margin-left:auto; font-size:14px; padding:5px 12px; }
+  .fhead .clear + .fhead-toggle { margin-left:0; }
+  /* Panel de la galaxia en una columna: RGB grande, las 8 bandas a todo el ancho y los espectros debajo
+     (antes se partía en dos columnas y la RGB quedaba de ~29 px). */
+  .query { padding:16px 14px; gap:14px; }
+  .eyebrow { font-size:22px; }
+  .qstats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .qstats > div:last-child:nth-child(odd) { grid-column:1 / -1; }
+  .detail, .detail.split { display:flex; flex-direction:column; gap:18px; align-items:stretch; }
+  .detail-left, .detail-right { width:100%; }
+  .detail .rgb.big, .detail.split .rgb.big { width:min(64%,260px); max-width:none; margin:0 auto; }
+  .detail .strip-grid, .detail.split .strip-grid { grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; gap:8px 6px; }
+  .strip-cell span { font-size:11.5px; }
+  .spec { max-width:none; padding:8px 10px; }
+}
